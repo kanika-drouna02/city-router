@@ -1,0 +1,17 @@
+City Router v1.0
+Seed: 42 (zero maps to RNG state 1)
+Grid side: 60
+Nodes: 3600
+Undirected edges: 6585
+Queries: 100
+Repeats per query: 5
+Requested start: 0,0
+Requested goal: 5900,5900
+Snapped start node: 0 (-12.4339026865,4.00779943448)
+Snapped goal node: 3599 (5908.34320334,5895.11487095)
+Route distance (m, between snapped nodes): 10258.0968746
+Route nodes: 97
+Dijkstra mean of query medians (us): 254.626
+A* mean of query medians (us): 120.842
+Compiler: 15.2.0
+Timing includes search allocations and path reconstruction.

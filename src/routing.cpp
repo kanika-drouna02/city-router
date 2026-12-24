@@ -1,0 +1,144 @@
+#include "routing.hpp"
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <iomanip>
+#include <limits>
+#include <stdexcept>
+
+namespace city {
+double distance(Point a, Point b) { return std::hypot(a.x-b.x, a.y-b.y); }
+void Graph::connect(std::size_t a, std::size_t b) {
+    const double w = distance(points.at(a), points.at(b));
+    edges.at(a).push_back({b,w}); edges.at(b).push_back({a,w});
+}
+std::uint32_t Random::next() {
+    state ^= state << 13; state ^= state >> 17; state ^= state << 5; return state;
+}
+double Random::unit() { return static_cast<double>(next()) / 4294967296.0; }
+bool Heap::before(const Entry& a, const Entry& b) {
+    return a.priority < b.priority || (a.priority == b.priority && a.node < b.node);
+}
+void Heap::push(Entry e) {
+    data.push_back(e); std::size_t i = data.size()-1;
+    while (i) { const auto p=(i-1)/2; if (!before(data[i],data[p])) break;
+        std::swap(data[i],data[p]); i=p; }
+}
+Entry Heap::pop() {
+    if (empty()) throw std::logic_error("pop from empty heap");
+    Entry e=data.front(); data.front()=data.back(); data.pop_back();
+    std::size_t i=0;
+    while (2*i+1<data.size()) {
+        auto c=2*i+1;
+        if (c+1<data.size() && before(data[c+1],data[c])) ++c;
+        if (!before(data[c],data[i])) break;
+        std::swap(data[c],data[i]); i=c;
+    }
+    return e;
+}
+Graph generate(std::size_t side, std::uint32_t seed) {
+    if (side<2 || side>500) throw std::invalid_argument("side must be 2..500");
+    Graph g; Random rng(seed); g.points.reserve(side*side); g.edges.resize(side*side);
+    for (std::size_t y=0;y<side;++y) for (std::size_t x=0;x<side;++x)
+        g.points.push_back({100.0*x+25.0*(rng.unit()-0.5),100.0*y+25.0*(rng.unit()-0.5)});
+    // Every horizontal street and the western spine guarantee connectivity.
+    // Remaining north/south streets contain gaps; occasional diagonals add avenues.
+    for (std::size_t y=0;y<side;++y) for (std::size_t x=0;x<side;++x) {
+        auto i=y*side+x;
+        if (x+1<side) g.connect(i,i+1);
+        if (y+1<side && (x==0 || rng.unit()>0.22)) g.connect(i,i+side);
+        if (x+1<side && y+1<side && rng.unit()<0.08) g.connect(i,i+side+1);
+    }
+    return g;
+}
+std::size_t nearest(const Graph& g, Point p) {
+    if (g.points.empty() || !std::isfinite(p.x) || !std::isfinite(p.y))
+        throw std::invalid_argument("invalid coordinate or empty map");
+    std::size_t best=0; double d=distance(g.points[0],p);
+    for (std::size_t i=1;i<g.points.size();++i) {
+        double v=distance(g.points[i],p); if (v<d) {d=v;best=i;}
+    }
+    return best;
+}
+Result search(const Graph& g, std::size_t start, std::size_t goal, bool astar) {
+    if (start>=g.points.size() || goal>=g.points.size()) throw std::out_of_range("route endpoint");
+    const auto n=g.points.size();
+    std::vector<double> dist(n,std::numeric_limits<double>::infinity());
+    std::vector<std::size_t> parent(n,n); Heap heap; Result r;
+    auto heuristic=[&](std::size_t v) {return astar?distance(g.points[v],g.points[goal]):0.0;};
+    dist[start]=0; heap.push({heuristic(start),0,start}); ++r.pushed;
+    while (!heap.empty()) {
+        auto e=heap.pop(); if (e.distance!=dist[e.node]) continue;
+        ++r.settled;
+        if (e.node==goal) {
+            r.found=true; r.distance=dist[goal];
+            for (auto v=goal;v!=n;v=parent[v]) r.path.push_back(v);
+            std::reverse(r.path.begin(),r.path.end()); return r;
+        }
+        for (const auto& edge:g.edges[e.node]) {
+            ++r.relaxed; double d=e.distance+edge.weight;
+            if (d<dist[edge.to]) {
+                dist[edge.to]=d; parent[edge.to]=e.node;
+                heap.push({d+heuristic(edge.to),d,edge.to}); ++r.pushed;
+            }
+        }
+    }
+    r.distance=std::numeric_limits<double>::infinity(); return r;
+}
+std::uint32_t parse_uint(const std::string& s) {
+    if (s.empty()) throw std::invalid_argument("expected unsigned integer");
+    std::uint64_t v=0;
+    for (char c:s) {
+        if (c<'0'||c>'9') throw std::invalid_argument("expected unsigned integer: "+s);
+        v=v*10+static_cast<unsigned>(c-'0');
+        if (v>4294967295ULL) throw std::invalid_argument("integer overflow");
+    }
+    return static_cast<std::uint32_t>(v);
+}
+static double decimal(const std::string& s) {
+    std::size_t i=0; double v=0,scale=1; bool negative=false,any=false;
+    if (i<s.size() && (s[i]=='-'||s[i]=='+')) negative=s[i++]=='-';
+    while (i<s.size() && s[i]>='0' && s[i]<='9') {any=true;v=v*10+s[i++]-'0';}
+    if (i<s.size() && s[i]=='.') {
+        ++i; while (i<s.size() && s[i]>='0' && s[i]<='9') {any=true;scale*=0.1;v+=(s[i++]-'0')*scale;}
+    }
+    if (!any || i!=s.size() || !std::isfinite(v)) throw std::invalid_argument("invalid decimal: "+s);
+    return negative?-v:v;
+}
+Point parse_point(const std::string& s) {
+    auto comma=s.find(','); if (comma==std::string::npos) throw std::invalid_argument("coordinate must be x,y");
+    return {decimal(s.substr(0,comma)),decimal(s.substr(comma+1))};
+}
+static std::ofstream output(const std::string& path) {
+    std::ofstream f(path); if (!f) throw std::runtime_error("cannot write "+path);
+    f.exceptions(std::ios::badbit|std::ios::failbit); return f;
+}
+void route_svg(const std::string& file, const Graph& g, const Result& r) {
+    auto f=output(file); double minx=g.points[0].x,miny=g.points[0].y,maxx=minx,maxy=miny;
+    for (auto p:g.points) {minx=std::min(minx,p.x);miny=std::min(miny,p.y);maxx=std::max(maxx,p.x);maxy=std::max(maxy,p.y);}
+    double width=maxx-minx+100,height=maxy-miny+100;
+    f<<"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\""<<minx-50<<' '<<miny-50<<' '<<width<<' '<<height<<"\"><title>Generated city and shortest route</title>\n";
+    f<<"<rect x=\""<<minx-50<<"\" y=\""<<miny-50<<"\" width=\""<<width<<"\" height=\""<<height<<"\" fill=\"#101827\"/>\n<g stroke=\"#526079\" stroke-width=\"5\">\n";
+    for (std::size_t i=0;i<g.points.size();++i) for (auto e:g.edges[i]) if (i<e.to)
+        f<<"<path d=\"M "<<g.points[i].x<<' '<<g.points[i].y<<" L "<<g.points[e.to].x<<' '<<g.points[e.to].y<<"\"/>\n";
+    f<<"</g><polyline fill=\"none\" stroke=\"#35e6b0\" stroke-width=\"12\" stroke-linejoin=\"round\" points=\"";
+    for (auto i:r.path) f<<g.points[i].x<<','<<g.points[i].y<<' ';
+    f<<"\"/>\n";
+    if (!r.path.empty()) for (auto i:{r.path.front(),r.path.back()})
+        f<<"<circle cx=\""<<g.points[i].x<<"\" cy=\""<<g.points[i].y<<"\" r=\"18\" fill=\"#ffcf68\"/>\n";
+    f<<"</svg>\n"; f.close();
+}
+void chart_svg(const std::string& file,const std::vector<double>& d,const std::vector<double>& a) {
+    auto f=output(file); double maximum=1;
+    for (double v:d) maximum=std::max(maximum,v);
+    for (double v:a) maximum=std::max(maximum,v);
+    f<<"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1000 440\"><title>Paired search latency in microseconds</title><rect width=\"1000\" height=\"440\" fill=\"#101827\"/><g fill=\"white\" font-family=\"sans-serif\" font-size=\"18\"><text x=\"50\" y=\"32\">Search latency (microseconds) | Dijkstra: blue | A*: green</text><text x=\"50\" y=\"420\">Query index (same seeded endpoints); top of scale: "<<maximum<<" us</text></g>";
+    const double step=900.0/d.size();
+    for (std::size_t i=0;i<d.size();++i) {
+        double hd=330*d[i]/maximum,ha=330*a[i]/maximum;
+        f<<"<rect x=\""<<50+i*step<<"\" y=\""<<380-hd<<"\" width=\""<<step*0.45<<"\" height=\""<<hd<<"\" fill=\"#61aaff\"/>";
+        f<<"<rect x=\""<<50+i*step+step*0.45<<"\" y=\""<<380-ha<<"\" width=\""<<step*0.45<<"\" height=\""<<ha<<"\" fill=\"#35e6b0\"/>";
+    }
+    f<<"</svg>\n"; f.close();
+}
+}

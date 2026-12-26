@@ -1,0 +1,17 @@
+# Jaipur OpenStreetMap snapshot
+
+Data attribution: **© OpenStreetMap contributors**. The database is available under the **Open Data Commons Open Database License (ODbL) 1.0**. Source and attribution requirements: https://www.openstreetmap.org/copyright . License text: https://opendatacommons.org/licenses/odbl/1-0/ . These terms apply to the map data and derived databases; this file does not assign that license to the C++ source code.
+
+- File: `jaipur.osm` (unmodified XML response, 4,231,554 bytes).
+- Provider: OpenStreetMap via https://overpass-api.de/api/interpreter . Downloaded through the provider's query form.
+- OSM base timestamp in the response: **2026-12-26T19:50:48Z**. This is the snapshot's data timestamp, not a guarantee of on-the-ground currency.
+- Query bounding box, south/west/north/east: **26.885,75.775,26.950,75.845** (central Jaipur, Rajasthan, India).
+- Exact query: `jaipur.overpass` alongside this file. It selects motor-road highway categories and all referenced nodes. Entire ways that intersect the box are returned, so some source coordinates may lie outside the box.
+- SHA-256: `80759fc25fce81601eaac5c01522b223e6f5d6de186f4d8834bd37382b773f37`.
+- Source objects: **35,112 nodes**, **7,993 ways**.
+- After supported-road/access filtering: **31,929 road vertices**; largest weak component: **31,623 vertices**.
+- Default retained graph: **5,000 vertices**, **10,225 directed arcs**. Vertices include original road-shape nodes and intersections; roads are not simplified.
+
+The runtime importer reads the pinned snapshot offline. It retains the largest weak component, starts at the vertex closest to latitude 26.919 / longitude 75.818, and uses Dijkstra on undirected road geometry to select up to 5,000 vertices in increasing road-distance order. Ties use the internal vertex ID, assigned in ascending original OSM node-ID order. All original supported directed arcs between retained vertices are kept. This provides a connected central patch without replacing any road geometry with synthetic roads or adding reverse arcs to one-way streets.
+
+Keep this snapshot pinned for reproducible comparisons. Fetching the same query later may change geometry, node counts, directions, and benchmark results. Updating the data is a separate, optional maintenance step; building and running the program never contacts Overpass. See the project README for routing simplifications and crop-boundary effects.

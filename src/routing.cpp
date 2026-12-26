@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iomanip>
 #include <limits>
+#include <set>
 #include <stdexcept>
 
 namespace city {
@@ -113,19 +114,29 @@ static std::ofstream output(const std::string& path) {
     std::ofstream f(path); if (!f) throw std::runtime_error("cannot write "+path);
     f.exceptions(std::ios::badbit|std::ios::failbit); return f;
 }
-void route_svg(const std::string& file, const Graph& g, const Result& r) {
+void route_svg(const std::string& file, const Graph& g, const Result& r, bool osm) {
+    if (g.points.empty()) throw std::invalid_argument("cannot render an empty map");
     auto f=output(file); double minx=g.points[0].x,miny=g.points[0].y,maxx=minx,maxy=miny;
     for (auto p:g.points) {minx=std::min(minx,p.x);miny=std::min(miny,p.y);maxx=std::max(maxx,p.x);maxy=std::max(maxy,p.y);}
     double width=maxx-minx+100,height=maxy-miny+100;
-    f<<"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\""<<minx-50<<' '<<miny-50<<' '<<width<<' '<<height<<"\"><title>Generated city and shortest route</title>\n";
-    f<<"<rect x=\""<<minx-50<<"\" y=\""<<miny-50<<"\" width=\""<<width<<"\" height=\""<<height<<"\" fill=\"#101827\"/>\n<g stroke=\"#526079\" stroke-width=\"5\">\n";
-    for (std::size_t i=0;i<g.points.size();++i) for (auto e:g.edges[i]) if (i<e.to)
+    const double footer=osm?width*0.065:0;
+    f<<"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\""<<minx-50<<' '<<miny-50<<' '<<width<<' '<<height+footer<<"\"><title>"<<(osm?"Jaipur OpenStreetMap roads and shortest route":"Generated city and shortest route")<<"</title>\n";
+    f<<"<rect x=\""<<minx-50<<"\" y=\""<<miny-50<<"\" width=\""<<width<<"\" height=\""<<height+footer<<"\" fill=\"#101827\"/>\n";
+    if (osm) f<<"<g transform=\"translate(0 "<<miny+maxy<<") scale(1 -1)\">\n";
+    f<<"<g stroke=\"#526079\" stroke-width=\""<<(osm?3:5)<<"\">\n";
+    std::set<std::pair<std::size_t,std::size_t>> drawn;
+    for (std::size_t i=0;i<g.points.size();++i) for (auto e:g.edges[i]) if (drawn.emplace(std::min(i,e.to),std::max(i,e.to)).second)
         f<<"<path d=\"M "<<g.points[i].x<<' '<<g.points[i].y<<" L "<<g.points[e.to].x<<' '<<g.points[e.to].y<<"\"/>\n";
     f<<"</g><polyline fill=\"none\" stroke=\"#35e6b0\" stroke-width=\"12\" stroke-linejoin=\"round\" points=\"";
     for (auto i:r.path) f<<g.points[i].x<<','<<g.points[i].y<<' ';
     f<<"\"/>\n";
     if (!r.path.empty()) for (auto i:{r.path.front(),r.path.back()})
         f<<"<circle cx=\""<<g.points[i].x<<"\" cy=\""<<g.points[i].y<<"\" r=\"18\" fill=\"#ffcf68\"/>\n";
+    if (osm) {
+        f<<"</g><g fill=\"white\" font-family=\"sans-serif\" font-size=\""<<width*0.017<<"\">"
+         <<"<text x=\""<<minx<<"\" y=\""<<miny+height+footer*0.3<<"\">Jaipur | "<<g.points.size()<<" road vertices | north up | "<<(r.found?"shortest route in green":"no directed route")<<"</text>"
+         <<"<a href=\"https://www.openstreetmap.org/copyright\"><text x=\""<<minx<<"\" y=\""<<miny+height+footer*0.7<<"\">&#169; OpenStreetMap contributors | ODbL 1.0</text></a></g>\n";
+    }
     f<<"</svg>\n"; f.close();
 }
 void chart_svg(const std::string& file,const std::vector<double>& d,const std::vector<double>& a) {

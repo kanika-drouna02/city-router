@@ -39,7 +39,7 @@ std::size_t nearest(const Graph& graph, Point point);
 Result search(const Graph& graph, std::size_t start, std::size_t goal, bool astar);
 std::uint32_t parse_uint(const std::string& text);
 Point parse_point(const std::string& text);
-void route_svg(const std::string& file, const Graph& graph, const Result& route);
+void route_svg(const std::string& file, const Graph& graph, const Result& route, bool osm=false);
 void chart_svg(const std::string& file, const std::vector<double>& dijkstra,
                const std::vector<double>& astar);
 }

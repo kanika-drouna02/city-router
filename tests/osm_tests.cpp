@@ -57,6 +57,13 @@ int main(int argc,char** argv) {
         check(arc(map,4,5)&&!arc(map,5,4)&&arc(map,6,4),"roundabout direction");
         check(map.graph.edges[index(map,2)].size()==1,"duplicate arcs removed");
         oracle(map.graph);
+        auto all=parse(fixture,0);
+        check(all.graph.points.size()==8&&all.road_nodes==8&&all.component_nodes==6,"all mode keeps every road component");
+        check(arc(all,20,21)&&arc(all,21,20),"all mode preserves disconnected roads");
+        check(!city::search(all.graph,index(all,1),index(all,20),false).found,"components remain disconnected");
+        check(arc(all,1,2)&&!arc(all,2,1),"all mode preserves one-way direction");
+        oracle(all.graph);
+        check(parse(fixture,8).graph.points.size()==6,"numeric caps still use largest component");
         auto limited=parse(fixture,3),again=parse(fixture,3);
         check(limited.graph.points.size()==3&&limited.osm_ids==again.osm_ids,"deterministic cap");
         check(limited.osm_ids==std::vector<std::uint64_t>({1,2,3}),"road-distance nearest subset");
@@ -89,6 +96,18 @@ int main(int argc,char** argv) {
             for (std::size_t i=0;i<jaipur.graph.points.size();++i) for (auto e:jaipur.graph.edges[i])
                 check(e.to<jaipur.graph.points.size()&&e.weight>0&&std::isfinite(e.weight),"Jaipur invalid edge");
             std::cout<<"Jaipur: 5000 vertices; landmark route "<<d.distance<<" m\n";
+            data.clear();data.seekg(0);check(static_cast<bool>(data),"cannot rewind bundled data");
+            auto full=city::read_osm(data,0);
+            check(full.graph.points.size()==31929&&full.road_nodes==31929,"all Jaipur road vertices retained");
+            check(full.component_nodes==31623,"full graph largest component metadata");
+            check(full.osm_ids.size()==31929&&full.latlon.size()==31929,"full graph metadata alignment");
+            auto fs=city::nearest(full.graph,full.project({26.9113,75.8194}));
+            auto fg=city::nearest(full.graph,full.project({26.9239,75.8267}));
+            auto fd=city::search(full.graph,fs,fg,false),fa=city::search(full.graph,fs,fg,true);
+            check(fd.found&&fa.found&&std::abs(fd.distance-fa.distance)<1e-8,"full Jaipur route algorithms agree");
+            for (std::size_t i=0;i<full.graph.points.size();++i) for (auto e:full.graph.edges[i])
+                check(e.to<full.graph.points.size()&&e.weight>0&&std::isfinite(e.weight),"full Jaipur invalid edge");
+            std::cout<<"Jaipur full graph: "<<full.graph.points.size()<<" vertices\n";
         }
         std::cout<<"OSM import, direction, projection, cap, rejection and directed oracle tests passed.\n";
         return 0;

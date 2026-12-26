@@ -1,5 +1,13 @@
 # Validation
 
+## v1.2: all Jaipur road nodes
+
+Release build and all three CTests passed with GCC 15.2.0. Tests now include all-node mode preserving a separate road component and its directions, an independent directed oracle on the full fixture, unchanged numeric-cap behavior, and real-data checks for exactly 31,929 full-graph vertices and finite positive arc weights.
+
+The full-data run used `--nodes all --seed 42 --queries 100 --repeats 5`. It retained 31,929 vertices and 67,047 directed arcs, including the 306 vertices outside the largest weak component. Both algorithms agreed for every warmup and measured pair: 96 reachable queries, four unreachable. The sample landmark route remains 2,005.318397 m with 49 vertices. Outputs are in `jaipur-full-results/`.
+
+Numeric caps still use the largest weak component; `--nodes all` explicitly retains every supported component. The 5,000-node mode and the full mode use different random endpoint pairs because they have different vertex counts; their averages should not be treated as a controlled same-endpoint comparison. Timing observations remain specific to this run and system.
+
 ## v1.1: real Jaipur
 
 Built with the same Windows / GCC 15.2.0 / MinGW Makefiles Release toolchain. All three CTests passed: original routing tests, OSM importer fixtures with a directed all-pairs oracle, and the bundled Jaipur integration test.

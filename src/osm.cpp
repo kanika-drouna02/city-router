@@ -133,7 +133,7 @@ Point OsmMap::project(Point p) const {
     return {(p.y-origin.y)*radians*radius*std::cos(origin.x*radians), (p.x-origin.x)*radians*radius};
 }
 OsmMap read_osm(std::istream& input,std::size_t limit,Point centre) {
-    if (limit<2||limit>250000) throw std::invalid_argument("OSM node limit must be 2..250000");
+    if ((limit!=0&&limit<2)||limit>250000) throw std::invalid_argument("OSM node limit must be 2..250000, or 0 for all nodes");
     OsmMap result;result.origin=centre;result.project(centre);
     std::map<std::uint64_t,Point> nodes;
     std::vector<Way> ways;std::map<std::uint64_t,bool> way_ids;
@@ -201,8 +201,12 @@ OsmMap read_osm(std::istream& input,std::size_t limit,Point centre) {
             if (!seen[e.to]) {seen[e.to]=true;component.push_back(e.to);}
         if (component.size()>largest.size()) largest=std::move(component);
     }
-    if (largest.size()<2) invalid("no connected road segments");
     result.component_nodes=largest.size();
+    if (limit==0) {
+        result.graph=std::move(full);result.osm_ids=std::move(ids);result.latlon=std::move(coords);
+        return result;
+    }
+    if (largest.size()<2) invalid("no connected road segments");
     std::size_t start=largest[0];
     for (auto i:largest) if (distance(full.points[i],{0,0})<distance(full.points[start],{0,0}) ||
         (distance(full.points[i],{0,0})==distance(full.points[start],{0,0})&&i<start)) start=i;

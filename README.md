@@ -1,4 +1,4 @@
-# City Router v1.1
+# City Router v1.2
 
 A dependency-free C++17 routing engine with a generated city and a real Jaipur OpenStreetMap dataset. Builds and runs entirely offline: no API calls, packages, or runtime downloads. The Jaipur snapshot was downloaded once and is bundled under `data/`. The generator, XML/command-line parsers, binary min-heap, searches, CSV/SVG writers, and tests are implemented in this repository.
 
@@ -34,7 +34,21 @@ After the same build commands, run from this directory:
 
 On Visual Studio use `./build/Release/city-router.exe`; on MinGW use `./build/city-router.exe`. The shown latitude/longitude values are also the OSM-mode defaults, near Albert Hall and Hawa Mahal respectively. `--from`/`--to` remain available for projected meter coordinates; do not combine both coordinate formats for one endpoint. `--side` belongs to generated mode; `--nodes` belongs to OSM mode. The generated-city command above still works unchanged.
 
-The bundled source has 35,112 OSM nodes and 7,993 ways. The importer filters motor roads, finds the largest weakly connected road component, and takes the first 5,000 vertices by shortest **undirected road distance** from the intersection nearest 26.919,75.818. It then retains all original directed segments between selected vertices. Thus the runtime graph has exactly 5,000 vertices, while the unmodified source snapshot remains available for audit or a larger run. A smaller source/component yields fewer vertices than the requested cap; the summary records actual counts. `--nodes` accepts 2..250000.
+The bundled source has 35,112 OSM nodes and 7,993 ways. With a numeric node cap, the importer filters motor roads, finds the largest weakly connected road component, and takes the first 5,000 vertices by shortest **undirected road distance** from the intersection nearest 26.919,75.818. It then retains all original directed segments between selected vertices. Thus the default runtime graph has exactly 5,000 vertices, while the unmodified source snapshot remains available for audit or a larger run. A smaller source/component yields fewer vertices than the requested cap; the summary records actual counts. `--nodes` accepts 2..250000 or `all`.
+
+To run on **all 31,929 supported road vertices**, including disconnected components, use:
+
+```sh
+./build/city-router --osm data/jaipur.osm --nodes all --seed 42 --queries 100 --repeats 5 --out jaipur-full-results
+```
+
+For PowerShell/MinGW, after rebuilding with `cmake --build build`, run:
+
+```powershell
+.\build\city-router.exe --osm data/jaipur.osm --nodes all --seed 42 --queries 100 --repeats 5 --out jaipur-full-results
+```
+
+Full mode retains **31,929 vertices and 67,047 directed arcs**. The largest weak component contains 31,623 vertices; the other 306 are retained in full mode as well. Numeric caps still select only from the largest component, so `--nodes 31929` alone would yield 31,623 vertices. Full mode does not invent connections between disconnected roads. Unreachable queries are counted in the summary and included in benchmark timings. The full and cropped graphs sample different query vertices, so their timing averages are not a comparison on identical endpoint pairs. Full mode reads the same pinned snapshot and needs no further download.
 
 These are **road vertices, including bends and intersections**, not 5,000 distinct intersections. Selection is a connected central road-distance patch rather than a rectangular administrative area. The current selection spans roughly 26.901252..26.9371401 N and 75.7986384..75.8344956 E. It has 10,225 directed arcs; two-way segments contribute two arcs. Full source and query metadata, checksum, and attribution are in [data/README.md](data/README.md).
 
@@ -70,6 +84,6 @@ For comparisons, record compiler/version, build configuration, command, CPU/OS, 
 
 Tests use explicit runtime checks, active in Release. They cover heap ordering, parsing and rejection, snapping, known paths, same-node queries, disconnected graphs, seed stability, and both algorithms against an independent Floyd-Warshall all-pairs oracle on three small cities. Every oracle-tested route is checked for valid edges and matching length.
 
-OSM fixture tests cover forward/reverse one-way roads, roundabouts and explicit overrides, access filtering/overrides, duplicate arcs, projection scale/orientation, largest-component selection, deterministic node caps, malformed input, 64-bit ID overflow, incomplete references, Overpass errors, and a directed Floyd-Warshall oracle including unreachable pairs. A separate CTest loads the real bundled Jaipur snapshot, checks the 5,000-node cap, confirms the sample landmark route in both algorithms, and checks positive finite arc weights and endpoint snap gaps.
+OSM fixture tests cover forward/reverse one-way roads, roundabouts and explicit overrides, access filtering/overrides, duplicate arcs, projection scale/orientation, largest-component selection, deterministic node caps, all-node mode retaining separate components, malformed input, 64-bit ID overflow, incomplete references, Overpass errors, and a directed Floyd-Warshall oracle including unreachable pairs. A separate CTest loads the real bundled Jaipur snapshot, checks both the 5,000-node cap and all 31,929 vertices, confirms the sample landmark route in both algorithms, and checks positive finite arc weights and endpoint snap gaps.
 
 `include/routing.hpp` separates graph, generator, heap, search, and render interfaces from the CLI/benchmark driver. Later versions can add contraction-hierarchy preprocessing alongside `search`, or add a cost policy for traffic/weather. A dynamic-cost version must keep costs nonnegative and use a proven lower-bound heuristic (or zero); preprocessing must be invalidated or customized when weights change. These features are not implemented in v1.

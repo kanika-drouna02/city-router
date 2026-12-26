@@ -23,7 +23,7 @@ int main(int argc,char** argv) {
             if (key=="--help") {
                 std::cout<<"city-router [--side 2..500] [--seed uint32] [--queries 1..10000]\n"
                            "            [--repeats 1..100] [--from x,y] [--to x,y] [--out directory]\n"
-                           "OSM mode:   --osm data/jaipur.osm [--nodes 5000]\n"
+                           "OSM mode:   --osm data/jaipur.osm [--nodes 2..250000|all] (default 5000)\n"
                            "            [--from-latlon lat,lon] [--to-latlon lat,lon]\n";
                 return 0;
             }
@@ -36,7 +36,10 @@ int main(int argc,char** argv) {
             else if (key=="--from") {from=city::parse_point(value);custom_from=true;}
             else if (key=="--to") {to=city::parse_point(value);custom_to=true;}
             else if (key=="--osm") osm_file=value;
-            else if (key=="--nodes") {node_limit=city::parse_uint(value);custom_nodes=true;}
+            else if (key=="--nodes") {
+                node_limit=value=="all"?0:city::parse_uint(value);custom_nodes=true;
+                if (node_limit==0&&value!="all") throw std::invalid_argument("use --nodes all, or a node cap of 2..250000");
+            }
             else if (key=="--from-latlon") {from_geo=city::parse_point(value);geo_from=true;}
             else if (key=="--to-latlon") {to_geo=city::parse_point(value);geo_to=true;}
             else if (key=="--out") directory=value;
@@ -118,11 +121,13 @@ int main(int argc,char** argv) {
         double total_d=0,total_a=0;for (double t:dt) total_d+=t;for (double t:at) total_a+=t;
         std::size_t edge_count=0;for (const auto& e:graph.edges) edge_count+=e.size();
         std::ofstream summary(path("summary.txt"));summary.exceptions(std::ios::badbit|std::ios::failbit);
-        summary<<std::setprecision(12)<<"City Router v1.1\nSeed: "<<seed<<" (zero maps to RNG state 1)\n";
+        summary<<std::setprecision(12)<<"City Router v1.2\nSeed: "<<seed<<" (zero maps to RNG state 1)\n";
         if (real_map) {
             summary<<"Dataset: "<<osm_file<<"\nSource OSM nodes: "<<imported.source_nodes<<"\nSource OSM ways: "<<imported.source_ways
                    <<"\nSource accepted road vertices: "<<imported.road_nodes<<"\nLargest weak component: "<<imported.component_nodes
-                   <<"\nRequested node cap: "<<node_limit<<"\nProjection origin lat,lon: "<<imported.origin.x<<','<<imported.origin.y
+                   <<"\nRequested node cap: "<<(node_limit==0?"all":std::to_string(node_limit))
+                   <<"\nSelection: "<<(node_limit==0?"all supported road vertices, including disconnected components":"road-distance subset of largest weak component")
+                   <<"\nProjection origin lat,lon: "<<imported.origin.x<<','<<imported.origin.y
                    <<"\nCoordinates: x east, y north, approximate local meters\nRoad directions: OSM oneway and roundabout tags\n"
                    <<"Attribution: (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright\n";
         } else summary<<"Dataset: generated\nGrid side: "<<side<<"\nUndirected edges: "<<edge_count/2<<'\n';

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(city_router VERSION 1.1.0 LANGUAGES CXX)
+project(city_router VERSION 1.2.0 LANGUAGES CXX)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()

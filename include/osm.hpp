@@ -15,6 +15,7 @@ struct OsmMap {
 // OSM 0.6 XML node/way subset, not PBF. No network calls.
 // Retains up to node_limit vertices nearest the centre by undirected road distance
 // within the largest weak component. Original road directions are preserved.
+// node_limit=0 retains every supported road vertex, including other components.
 OsmMap read_osm(std::istream& input, std::size_t node_limit=5000,
                 Point centre={26.919,75.818});
 }

@@ -1,0 +1,1 @@
+[out:xml][timeout:60][date:"2026-12-26T19:50:48Z"];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"](26.885,75.775,26.950,75.845)->.roads;rel(bw.roads)["type"="restriction"];out body;

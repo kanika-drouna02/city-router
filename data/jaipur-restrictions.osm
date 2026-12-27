@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="Overpass API via overpass-rust v.0.3.6">
+<note>The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.</note>
+<meta osm_base="2026-12-27T14:12:04Z"/>
+
+  <relation id="19229318">
+    <member type="node" ref="12899045188" role="via"/>
+    <member type="way" ref="1393500074" role="from"/>
+    <member type="way" ref="1393500075" role="to"/>
+    <tag k="restriction" v="no_u_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21125572">
+    <member type="node" ref="321194336" role="via"/>
+    <member type="way" ref="1541266367" role="from"/>
+    <member type="way" ref="1541266369" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21128750">
+    <member type="way" ref="1542817819" role="from"/>
+    <member type="way" ref="759848640" role="via"/>
+    <member type="way" ref="1542817820" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21151672">
+    <member type="way" ref="1545600425" role="from"/>
+    <member type="way" ref="1545033410" role="via"/>
+    <member type="way" ref="1545600424" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21151696">
+    <member type="way" ref="1545034155" role="from"/>
+    <member type="node" ref="1466843315" role="via"/>
+    <member type="way" ref="1545034156" role="to"/>
+    <tag k="restriction" v="no_u_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21155764">
+    <member type="way" ref="230814872" role="from"/>
+    <member type="way" ref="759848639" role="via"/>
+    <member type="way" ref="1545321141" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21155869">
+    <member type="way" ref="1545331894" role="from"/>
+    <member type="node" ref="14055578854" role="via"/>
+    <member type="way" ref="1545331131" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21163968">
+    <member type="way" ref="1547443617" role="from"/>
+    <member type="node" ref="2392592810" role="via"/>
+    <member type="way" ref="1547443616" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21169458">
+    <member type="way" ref="1546255877" role="from"/>
+    <member type="node" ref="14063677757" role="via"/>
+    <member type="way" ref="1546255878" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21169525">
+    <member type="way" ref="1546262037" role="from"/>
+    <member type="node" ref="3780458870" role="via"/>
+    <member type="way" ref="1546262038" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21170358">
+    <member type="node" ref="956207353" role="via"/>
+    <member type="way" ref="1546290333" role="from"/>
+    <member type="way" ref="1546290331" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21180737">
+    <member type="way" ref="1546884991" role="from"/>
+    <member type="node" ref="321195167" role="via"/>
+    <member type="way" ref="1546884992" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21180743">
+    <member type="way" ref="1547443619" role="from"/>
+    <member type="node" ref="2392592906" role="via"/>
+    <member type="way" ref="1547443618" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21180757">
+    <member type="way" ref="1546290333" role="from"/>
+    <member type="node" ref="2685104843" role="via"/>
+    <member type="way" ref="1546886661" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21181208">
+    <member type="way" ref="1546907266" role="from"/>
+    <member type="way" ref="136470013" role="via"/>
+    <member type="way" ref="1546907264" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21181951">
+    <member type="way" ref="1546934742" role="from"/>
+    <member type="node" ref="317134101" role="via"/>
+    <member type="way" ref="1546934741" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21186020">
+    <member type="way" ref="1547125353" role="from"/>
+    <member type="node" ref="321195082" role="via"/>
+    <member type="way" ref="1547125354" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21186424">
+    <member type="way" ref="1547144204" role="from"/>
+    <member type="node" ref="318564801" role="via"/>
+    <member type="way" ref="1547144206" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21186426">
+    <member type="way" ref="170103979" role="from"/>
+    <member type="node" ref="321194447" role="via"/>
+    <member type="way" ref="1547144343" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21190737">
+    <member type="way" ref="1547397603" role="from"/>
+    <member type="node" ref="4733958074" role="via"/>
+    <member type="way" ref="1547397604" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21191460">
+    <member type="way" ref="1547438657" role="from"/>
+    <member type="node" ref="320953121" role="via"/>
+    <member type="way" ref="1547438658" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21191522">
+    <member type="way" ref="1547443616" role="from"/>
+    <member type="node" ref="2392592810" role="via"/>
+    <member type="way" ref="1547443615" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21191554">
+    <member type="way" ref="1547444283" role="from"/>
+    <member type="node" ref="14074637711" role="via"/>
+    <member type="way" ref="1547444282" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21194851">
+    <member type="way" ref="1547618625" role="from"/>
+    <member type="way" ref="1547618621" role="via"/>
+    <member type="way" ref="1547618624" role="to"/>
+    <tag k="restriction" v="no_u_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21194852">
+    <member type="way" ref="1547618626" role="from"/>
+    <member type="way" ref="1547618621" role="via"/>
+    <member type="way" ref="1547618627" role="to"/>
+    <tag k="restriction" v="no_u_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21198660">
+    <member type="way" ref="1548794165" role="from"/>
+    <member type="node" ref="317150356" role="via"/>
+    <member type="way" ref="1548794166" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21199059">
+    <member type="way" ref="1547866215" role="from"/>
+    <member type="node" ref="318882802" role="via"/>
+    <member type="way" ref="1547866214" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21199213">
+    <member type="way" ref="1547875291" role="from"/>
+    <member type="node" ref="315734381" role="via"/>
+    <member type="way" ref="1547875290" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+  <relation id="21199398">
+    <member type="way" ref="1548794424" role="from"/>
+    <member type="node" ref="318883429" role="via"/>
+    <member type="way" ref="1548794425" role="to"/>
+    <tag k="restriction" v="no_right_turn"/>
+    <tag k="type" v="restriction"/>
+  </relation>
+
+</osm>

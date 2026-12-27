@@ -61,30 +61,42 @@ std::size_t nearest(const Graph& g, Point p) {
     }
     return best;
 }
-Result search(const Graph& g, std::size_t start, std::size_t goal, bool astar) {
+static Result search_impl(const Graph& g, std::size_t start, std::size_t goal, bool astar,
+                          const std::vector<std::size_t>* physical) {
     if (start>=g.points.size() || goal>=g.points.size()) throw std::out_of_range("route endpoint");
     const auto n=g.points.size();
     std::vector<double> dist(n,std::numeric_limits<double>::infinity());
-    std::vector<std::size_t> parent(n,n); Heap heap; Result r;
+    std::vector<std::size_t> parent(n,n),parent_arc(n,no_arc); Heap heap; Result r;
     auto heuristic=[&](std::size_t v) {return astar?distance(g.points[v],g.points[goal]):0.0;};
     dist[start]=0; heap.push({heuristic(start),0,start}); ++r.pushed;
     while (!heap.empty()) {
         auto e=heap.pop(); if (e.distance!=dist[e.node]) continue;
         ++r.settled;
-        if (e.node==goal) {
-            r.found=true; r.distance=dist[goal];
-            for (auto v=goal;v!=n;v=parent[v]) r.path.push_back(v);
-            std::reverse(r.path.begin(),r.path.end()); return r;
+        if ((physical?physical->at(e.node):e.node)==goal) {
+            r.found=true; r.distance=e.distance;
+            for (auto v=e.node;v!=n;v=parent[v]) {
+                r.path.push_back(physical?physical->at(v):v);
+                if (parent[v]!=n) r.arcs.push_back(parent_arc[v]);
+            }
+            std::reverse(r.path.begin(),r.path.end());std::reverse(r.arcs.begin(),r.arcs.end());return r;
         }
         for (const auto& edge:g.edges[e.node]) {
             ++r.relaxed; double d=e.distance+edge.weight;
             if (d<dist[edge.to]) {
-                dist[edge.to]=d; parent[edge.to]=e.node;
+                dist[edge.to]=d; parent[edge.to]=e.node;parent_arc[edge.to]=edge.id;
                 heap.push({d+heuristic(edge.to),d,edge.to}); ++r.pushed;
             }
         }
     }
     r.distance=std::numeric_limits<double>::infinity(); return r;
+}
+Result search(const Graph& g,std::size_t start,std::size_t goal,bool astar) {
+    return search_impl(g,start,goal,astar,nullptr);
+}
+Result search_states(const Graph& g,const std::vector<std::size_t>& physical,
+                     std::size_t start,std::size_t goal,bool astar) {
+    if (physical.size()!=g.points.size()) throw std::invalid_argument("invalid state mapping");
+    return search_impl(g,start,goal,astar,&physical);
 }
 std::uint32_t parse_uint(const std::string& s) {
     if (s.empty()) throw std::invalid_argument("expected unsigned integer");
@@ -116,26 +128,63 @@ static std::ofstream output(const std::string& path) {
 }
 void route_svg(const std::string& file, const Graph& g, const Result& r, bool osm) {
     if (g.points.empty()) throw std::invalid_argument("cannot render an empty map");
+    if (r.found&&r.path.empty()) throw std::invalid_argument("found route has no vertices");
+    for (auto id:r.path) if (id>=g.points.size()) throw std::out_of_range("SVG route vertex");
     auto f=output(file); double minx=g.points[0].x,miny=g.points[0].y,maxx=minx,maxy=miny;
     for (auto p:g.points) {minx=std::min(minx,p.x);miny=std::min(miny,p.y);maxx=std::max(maxx,p.x);maxy=std::max(maxy,p.y);}
-    double width=maxx-minx+100,height=maxy-miny+100;
-    const double footer=osm?width*0.065:0;
-    f<<"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\""<<minx-50<<' '<<miny-50<<' '<<width<<' '<<height+footer<<"\"><title>"<<(osm?"Jaipur OpenStreetMap roads and shortest route":"Generated city and shortest route")<<"</title>\n";
-    f<<"<rect x=\""<<minx-50<<"\" y=\""<<miny-50<<"\" width=\""<<width<<"\" height=\""<<height+footer<<"\" fill=\"#101827\"/>\n";
-    if (osm) f<<"<g transform=\"translate(0 "<<miny+maxy<<") scale(1 -1)\">\n";
-    f<<"<g stroke=\"#526079\" stroke-width=\""<<(osm?3:5)<<"\">\n";
+    // Draw in display coordinates, not map meters: the route stays conspicuous
+    // when the full city is fitted into an image or a browser viewport.
+    constexpr double left=48,top=112,map_width=1104,map_height=852;
+    const double dx=std::max(1.0,maxx-minx),dy=std::max(1.0,maxy-miny);
+    const double scale=std::min(map_width/dx,map_height/dy);
+    const double ox=left+(map_width-dx*scale)/2,oy=top+(map_height-dy*scale)/2;
+    auto screen=[&](std::size_t id) {
+        auto p=g.points[id];return Point{ox+(p.x-minx)*scale,oy+(osm?maxy-p.y:p.y-miny)*scale};
+    };
+    f<<std::fixed<<std::setprecision(3);
+    f<<"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1200\" height=\"1100\" viewBox=\"0 0 1200 1100\" role=\"img\" aria-labelledby=\"map-title map-description\">\n"
+     <<"<title id=\"map-title\">"<<(osm?"Jaipur road route":"Generated city route")<<"</title>\n"
+     <<"<desc id=\"map-description\">"<<(r.found?"The shortest route is highlighted in yellow, with labelled start and end markers.":"No route was found between the snapped endpoints.")<<"</desc>\n"
+     <<"<rect width=\"1200\" height=\"1100\" fill=\"#101827\"/>\n"
+     <<"<g font-family=\"sans-serif\" fill=\"#f1f5f9\"><text x=\"48\" y=\"44\" font-size=\"28\" font-weight=\"bold\">"
+     <<(osm?"JAIPUR | SHORTEST ROUTE":"GENERATED CITY | SHORTEST ROUTE")<<"</text>\n"
+     <<"<text x=\"48\" y=\"77\" font-size=\"18\">";
+    if (r.found) f<<std::setprecision(2)<<r.distance/1000.0<<" km | "<<r.path.size()<<" route vertices | ";
+    else f<<"NO ROUTE FOUND | ";
+    f<<g.points.size()<<" map vertices"<<(osm?" | north up":"")<<"</text></g>\n";
+    f<<std::setprecision(3)<<"<g id=\"road-layer\" fill=\"none\" stroke=\"#43546d\" stroke-width=\"0.7\" opacity=\"0.72\">\n";
     std::set<std::pair<std::size_t,std::size_t>> drawn;
-    for (std::size_t i=0;i<g.points.size();++i) for (auto e:g.edges[i]) if (drawn.emplace(std::min(i,e.to),std::max(i,e.to)).second)
-        f<<"<path d=\"M "<<g.points[i].x<<' '<<g.points[i].y<<" L "<<g.points[e.to].x<<' '<<g.points[e.to].y<<"\"/>\n";
-    f<<"</g><polyline fill=\"none\" stroke=\"#35e6b0\" stroke-width=\"12\" stroke-linejoin=\"round\" points=\"";
-    for (auto i:r.path) f<<g.points[i].x<<','<<g.points[i].y<<' ';
-    f<<"\"/>\n";
-    if (!r.path.empty()) for (auto i:{r.path.front(),r.path.back()})
-        f<<"<circle cx=\""<<g.points[i].x<<"\" cy=\""<<g.points[i].y<<"\" r=\"18\" fill=\"#ffcf68\"/>\n";
+    for (std::size_t i=0;i<g.points.size();++i) for (auto e:g.edges[i]) if (drawn.emplace(std::min(i,e.to),std::max(i,e.to)).second) {
+        auto a=screen(i),b=screen(e.to);f<<"<path d=\"M "<<a.x<<' '<<a.y<<" L "<<b.x<<' '<<b.y<<"\"/>\n";
+    }
+    f<<"</g>\n";
+    if (r.found) {
+        f<<"<g id=\"route-layer\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n";
+        for (bool halo:{true,false}) {
+            f<<"<polyline id=\""<<(halo?"route-halo":"route-path")<<"\" stroke=\""<<(halo?"#080f1c":"#ffe34d")
+             <<"\" stroke-width=\""<<(halo?2:1)<<"\" vector-effect=\"non-scaling-stroke\" points=\"";
+            for (auto id:r.path) {auto p=screen(id);f<<p.x<<','<<p.y<<' ';}
+            f<<"\"/>\n";
+        }
+        f<<"</g>\n<g id=\"endpoint-layer\" font-family=\"sans-serif\" font-weight=\"bold\">\n";
+        auto marker=[&](std::size_t id,bool start) {
+            auto p=screen(id);
+            f<<"<circle cx=\""<<p.x<<"\" cy=\""<<p.y
+            <<"\" r=\"3\" fill=\""<<(start?"#40efbf":"#ff7e87")<<"\"/>\n";
+        };
+        marker(r.path.back(),false);marker(r.path.front(),true);
+        f<<"</g>\n";
+    } else {
+        f<<"<g id=\"no-route-message\" font-family=\"sans-serif\" text-anchor=\"middle\">"
+         <<"<rect x=\"260\" y=\"455\" width=\"680\" height=\"140\" rx=\"14\" fill=\"#111c2e\" stroke=\"#ff7e87\" stroke-width=\"2\"/>"
+         <<"<text x=\"600\" y=\"510\" font-size=\"28\" font-weight=\"bold\" fill=\"#ff7e87\">NO ROUTE FOUND</text>"
+         <<"<text x=\"600\" y=\"550\" font-size=\"17\" fill=\"white\">Check summary.txt for access or disconnected endpoints.</text></g>\n";
+    }
+    f<<"<g font-family=\"sans-serif\" font-size=\"17\"><path d=\"M 48 1008 L 100 1008\" stroke=\"#ffe34d\" stroke-width=\"7\"/>"
+     <<"<text x=\"116\" y=\"1014\" fill=\"white\">Shortest route</text><text x=\"330\" y=\"1014\" fill=\"#40efbf\">S: start</text>"
+     <<"<text x=\"450\" y=\"1014\" fill=\"#ff7e87\">E: end</text><text x=\"570\" y=\"1014\" fill=\"#a2b0c4\">Gray: road geometry</text></g>\n";
     if (osm) {
-        f<<"</g><g fill=\"white\" font-family=\"sans-serif\" font-size=\""<<width*0.017<<"\">"
-         <<"<text x=\""<<minx<<"\" y=\""<<miny+height+footer*0.3<<"\">Jaipur | "<<g.points.size()<<" road vertices | north up | "<<(r.found?"shortest route in green":"no directed route")<<"</text>"
-         <<"<a href=\"https://www.openstreetmap.org/copyright\"><text x=\""<<minx<<"\" y=\""<<miny+height+footer*0.7<<"\">&#169; OpenStreetMap contributors | ODbL 1.0</text></a></g>\n";
+        f<<"<a href=\"https://www.openstreetmap.org/copyright\"><text x=\"48\" y=\"1060\" font-family=\"sans-serif\" font-size=\"15\" fill=\"#a2b0c4\">&#169; OpenStreetMap contributors | ODbL 1.0</text></a>\n";
     }
     f<<"</svg>\n"; f.close();
 }

@@ -1,5 +1,6 @@
 #include "routing.hpp"
 #include "osm.hpp"
+#include "car.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -16,6 +17,8 @@ int main(int argc,char** argv) {
         std::uint32_t seed=42;
         std::string directory="results";
         std::string osm_file;std::size_t node_limit=5000;
+        std::string profile_name="car",restriction_file;bool custom_profile=false;
+        city::CarProfile profile;
         city::Point from{0,0},to{5900,5900},from_geo{},to_geo{};
         bool custom_to=false,custom_from=false,geo_from=false,geo_to=false,custom_side=false,custom_nodes=false;
         for (int i=1;i<argc;++i) {
@@ -25,6 +28,8 @@ int main(int argc,char** argv) {
                            "            [--repeats 1..100] [--from x,y] [--to x,y] [--out directory]\n"
                            "OSM mode:   --osm data/jaipur.osm [--nodes 2..250000|all] (default 5000)\n"
                            "            [--from-latlon lat,lon] [--to-latlon lat,lon]\n";
+                std::cout<<"            [--profile car|geometry] [--restrictions relations.osm]\n"
+                           "            [--car-width meters] [--car-height meters] [--car-weight tonnes]\n";
                 return 0;
             }
             if (i+1==argc) throw std::invalid_argument("missing value for "+key);
@@ -36,6 +41,11 @@ int main(int argc,char** argv) {
             else if (key=="--from") {from=city::parse_point(value);custom_from=true;}
             else if (key=="--to") {to=city::parse_point(value);custom_to=true;}
             else if (key=="--osm") osm_file=value;
+            else if (key=="--profile") {profile_name=value;custom_profile=true;}
+            else if (key=="--restrictions") restriction_file=value;
+            else if (key=="--car-width") {profile.width_m=city::parse_point(value+",0").x;custom_profile=true;}
+            else if (key=="--car-height") {profile.height_m=city::parse_point(value+",0").x;custom_profile=true;}
+            else if (key=="--car-weight") {profile.weight_t=city::parse_point(value+",0").x;custom_profile=true;}
             else if (key=="--nodes") {
                 node_limit=value=="all"?0:city::parse_uint(value);custom_nodes=true;
                 if (node_limit==0&&value!="all") throw std::invalid_argument("use --nodes all, or a node cap of 2..250000");
@@ -47,24 +57,43 @@ int main(int argc,char** argv) {
         }
         if (queries<1||queries>10000||repeats<1||repeats>100)
             throw std::invalid_argument("queries must be 1..10000; repeats 1..100");
-        const bool real_map=!osm_file.empty();city::OsmMap imported;city::Graph graph;
+        const bool real_map=!osm_file.empty();city::OsmMap imported;city::Graph graph;city::CarRouter car;
+        if (profile_name!="car"&&profile_name!="geometry") throw std::invalid_argument("profile must be car or geometry");
+        if (!real_map&&(custom_profile||!restriction_file.empty())) throw std::invalid_argument("car profile and restriction options require --osm");
+        const bool car_mode=real_map&&profile_name=="car";
         if ((!real_map&&(geo_from||geo_to||custom_nodes))||(real_map&&custom_side))
             throw std::invalid_argument("--nodes and --*-latlon require --osm; --side is for generated maps");
         if ((custom_from&&geo_from)||(custom_to&&geo_to))
             throw std::invalid_argument("use either meter or latitude/longitude input per endpoint");
         if (real_map) {
             std::ifstream input(osm_file);if (!input) throw std::runtime_error("cannot read "+osm_file);
-            imported=city::read_osm(input,node_limit);graph=std::move(imported.graph);
+            if (restriction_file.empty()&&std::filesystem::path(osm_file).filename()=="jaipur.osm") {
+                auto sibling=std::filesystem::path(osm_file).parent_path()/"jaipur-restrictions.osm";
+                if (!std::filesystem::exists(sibling)&&car_mode)
+                    throw std::runtime_error("Jaipur car mode requires the bundled jaipur-restrictions.osm supplement");
+                if (std::filesystem::exists(sibling)) restriction_file=sibling.string();
+            }
+            std::ifstream restrictions;
+            if (!restriction_file.empty()) {restrictions.open(restriction_file);if (!restrictions) throw std::runtime_error("cannot read "+restriction_file);}
+            imported=city::read_osm(input,node_limit,{26.919,75.818},restriction_file.empty()?nullptr:&restrictions);
+            if (car_mode) car=city::prepare_car(imported,profile);
+            graph=std::move(imported.graph);
             if (!custom_from) from=imported.project(geo_from?from_geo:city::Point{26.9113,75.8194});
             if (!custom_to) to=imported.project(geo_to?to_geo:city::Point{26.9239,75.8267});
             std::cout<<"OSM map: "<<graph.points.size()<<" vertices selected from "<<imported.road_nodes
                      <<" road vertices (largest weak component: "<<imported.component_nodes<<")\n";
+            if (car_mode) std::cout<<"Car profile: "<<car.applied_rules<<" restrictions applied; "<<car.blocked_nodes
+                                  <<" blocked nodes; "<<car.blocked_arcs<<" blocked directed arcs\n";
         } else {
             graph=city::generate(side,seed);
             if (!custom_to) to={100.0*(side-1),100.0*(side-1)};
         }
         auto start=city::nearest(graph,from),goal=city::nearest(graph,to);
-        auto route=city::search(graph,start,goal,true);
+        auto find_route=[&](std::size_t s,std::size_t t,bool astar) {
+            return car_mode?city::search_car(car,s,t,astar):city::search(graph,s,t,astar);
+        };
+        auto route=find_route(start,goal,true);
+        if (car_mode&&!city::valid_car_route(car,route,start,goal)) throw std::runtime_error("invalid car route");
         std::filesystem::create_directories(directory);
         auto path=[&](const char* name) {return (std::filesystem::path(directory)/name).string();};
         std::ofstream csv(path("benchmark.csv"));
@@ -79,18 +108,22 @@ int main(int argc,char** argv) {
             return d.found==a.found&&(!d.found||std::abs(d.distance-a.distance)<=1e-8*std::max(1.0,d.distance));
         };
         for (auto pair:pairs) {
-            auto d=city::search(graph,pair.first,pair.second,false);
-            auto a=city::search(graph,pair.first,pair.second,true);
+            auto d=find_route(pair.first,pair.second,false);
+            auto a=find_route(pair.first,pair.second,true);
             if (!agree(d,a))
                 throw std::runtime_error("algorithms disagree during warmup");
+            if (car_mode&&(!city::valid_car_route(car,d,pair.first,pair.second)||!city::valid_car_route(car,a,pair.first,pair.second)))
+                throw std::runtime_error("warmup car route violates rules");
         }
         std::vector<double> dt,at;std::size_t reachable=0;
         for (std::size_t q=0;q<queries;++q) {
             std::vector<double> samples[2]; city::Result results[2];
             auto run=[&](int which) {
                 auto begin=std::chrono::steady_clock::now();
-                auto r=city::search(graph,pairs[q].first,pairs[q].second,which==1);
+                auto r=find_route(pairs[q].first,pairs[q].second,which==1);
                 auto end=std::chrono::steady_clock::now();
+                if (car_mode&&!city::valid_car_route(car,r,pairs[q].first,pairs[q].second))
+                    throw std::runtime_error("measured car route violates rules");
                 samples[which].push_back(std::chrono::duration<double,std::micro>(end-begin).count());
                 results[which]=std::move(r);
             };
@@ -118,10 +151,34 @@ int main(int argc,char** argv) {
             coordinates<<'\n';
         }
         coordinates.close();
+        auto field=[](const std::string& text) {
+            std::string quoted="\"";for (char c:text) {quoted+=c;if (c=='\"') quoted+='\"';}return quoted+'\"';
+        };
+        if (car_mode) {
+            std::ofstream rules(path("rules.csv")),barriers(path("barriers.csv")),blocked(path("blocked_arcs.csv")),segments(path("route_edges.csv"));
+            for (auto* stream:{&rules,&barriers,&blocked,&segments}) stream->exceptions(std::ios::badbit|std::ios::failbit);
+            rules<<"relation_id,status,detail,patterns\n";
+            for (const auto& report:car.reports) rules<<report.id<<','<<field(report.status)<<','<<field(report.detail)<<','<<report.patterns<<'\n';
+            barriers<<"node,osm_node_id,barrier,allowed,reason\n";
+            for (std::size_t i=0;i<graph.points.size();++i) {
+                auto tag=imported.node_tags[i].find("barrier");
+                if (tag!=imported.node_tags[i].end()||!car.node_reasons[i].empty())
+                    barriers<<i<<','<<imported.osm_ids[i]<<','<<field(tag==imported.node_tags[i].end()?"":tag->second)<<','<<car.node_reasons[i].empty()<<','<<field(car.node_reasons[i])<<'\n';
+            }
+            blocked<<"arc_id,way_id,from_osm_node,to_osm_node,reason\n";
+            for (const auto& arc:car.arcs) if (!arc.allowed)
+                blocked<<arc.edge.id<<','<<arc.edge.way<<','<<imported.osm_ids[arc.from]<<','<<imported.osm_ids[arc.edge.to]<<','<<field(arc.reason)<<'\n';
+            segments<<std::setprecision(17)<<"arc_id,way_id,segment,forward,from_osm_node,to_osm_node,length_m\n";
+            for (auto id:route.arcs) {
+                const auto& arc=car.arcs[id];
+                segments<<id<<','<<arc.edge.way<<','<<arc.edge.segment<<','<<arc.edge.forward<<','<<imported.osm_ids[arc.from]<<','<<imported.osm_ids[arc.edge.to]<<','<<arc.edge.weight<<'\n';
+            }
+            for (auto* stream:{&rules,&barriers,&blocked,&segments}) stream->close();
+        }
         double total_d=0,total_a=0;for (double t:dt) total_d+=t;for (double t:at) total_a+=t;
         std::size_t edge_count=0;for (const auto& e:graph.edges) edge_count+=e.size();
         std::ofstream summary(path("summary.txt"));summary.exceptions(std::ios::badbit|std::ios::failbit);
-        summary<<std::setprecision(12)<<"City Router v1.2\nSeed: "<<seed<<" (zero maps to RNG state 1)\n";
+        summary<<std::setprecision(12)<<"City Router v1.3.1\nSeed: "<<seed<<" (zero maps to RNG state 1)\n";
         if (real_map) {
             summary<<"Dataset: "<<osm_file<<"\nSource OSM nodes: "<<imported.source_nodes<<"\nSource OSM ways: "<<imported.source_ways
                    <<"\nSource accepted road vertices: "<<imported.road_nodes<<"\nLargest weak component: "<<imported.component_nodes
@@ -131,6 +188,15 @@ int main(int argc,char** argv) {
                    <<"\nCoordinates: x east, y north, approximate local meters\nRoad directions: OSM oneway and roundabout tags\n"
                    <<"Attribution: (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright\n";
         } else summary<<"Dataset: generated\nGrid side: "<<side<<"\nUndirected edges: "<<edge_count/2<<'\n';
+        if (real_map) summary<<"Profile: "<<profile_name<<"\nRestriction supplement: "<<(restriction_file.empty()?"none":restriction_file)
+                             <<"\nSource restriction relations: "<<imported.restrictions.size()<<'\n';
+        if (car_mode) summary<<"Car width/height/weight (m,m,t): "<<profile.width_m<<','<<profile.height_m<<','<<profile.weight_t
+            <<"\nApplied restrictions: "<<car.applied_rules<<"\nCar-exempt restrictions: "<<car.excepted_rules
+            <<"\nInactive restriction reports: "<<car.reports.size()-car.applied_rules-car.excepted_rules
+            <<"\nRestriction patterns: "<<car.patterns.size()<<"\nRouting states: "<<car.states.points.size()
+            <<"\nBarrier-tagged nodes: "<<car.barrier_nodes<<"\nBlocked nodes: "<<car.blocked_nodes<<"\nBlocked directed arcs: "<<car.blocked_arcs
+            <<"\nAllowed directed arcs: "<<car.arcs.size()-car.blocked_arcs
+            <<"\nPolicy: generic through-car; ambiguous barriers and unsupported access/dimensions are blocked\n";
         summary<<"Nodes: "<<graph.points.size()<<"\nDirected arcs: "<<edge_count
                <<"\nQueries: "<<queries<<"\nRepeats per query: "<<repeats
                <<"\nReachable benchmark queries: "<<reachable<<"\nUnreachable benchmark queries: "<<queries-reachable
@@ -162,6 +228,7 @@ int main(int argc,char** argv) {
         std::cout
                  <<"Dijkstra: "<<total_d/queries<<" us; A*: "<<total_a/queries<<" us (mean query medians)\n"
                  <<"Wrote summary.txt, route.csv, route.svg, benchmark.csv, benchmark.svg to "<<directory<<'\n';
+        if (car_mode) std::cout<<"Car diagnostics: rules.csv, barriers.csv, blocked_arcs.csv, route_edges.csv\n";
         return 0;
     } catch (const std::exception& e) {std::cerr<<"Error: "<<e.what()<<'\n';return 1;}
 }

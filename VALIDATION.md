@@ -1,5 +1,25 @@
 # Validation
 
+## v1.3.1: visible route overlay
+
+The SVG renderer now uses a fixed display canvas, a 7-pixel yellow route with a dark halo and non-scaling stroke, START/END markers, and a route-distance heading. A dedicated regression test checks visibility width, all route coordinates inside the map, drawing order above roads, north-up orientation, and a prominent no-route message.
+
+The full-graph car route from 26.8900,75.7800 to 26.9450,75.8400 was regenerated in `jaipur-long-route/`: 10,708.060727 m across 339 vertices. These route points existed before the rendering fix; the new output makes the overlay conspicuous at full-map scale. SVG/XML and route-coordinate checks verify the regenerated file; no algorithm or road-policy changes were made.
+
+## v1.3: turn restrictions, barriers, car profile
+
+Release build with GCC 15.2.0 and all **five CTests passed**. The additional tests cover static node/via-way restrictions, multi-via sequences, only-turn continuation constraints, vehicle exceptions and mode overrides, same-way U-turn handling, distinct parallel ways, barrier/access/locked policies, directional permissions, car dimensions, conditional/incomplete-rule rejection, and comparison with an independent finite-history/Bellman-Ford oracle.
+
+The full Jaipur car run uses the unchanged 31,929-node road geometry plus the pinned 29-relation supplement. It applies **28 restrictions** (all six via-way restrictions); relation 21169525 is inactive because its approach way 1546262037 is private and excluded by the source-road filter. There are 228 barrier-tagged retained nodes, 58 blocked nodes, 174 blocked arcs, 66,873 allowed geometry arcs, and 31,991 prepared routing states.
+
+The Release run used `--nodes all --profile car --seed 42 --queries 100 --repeats 5`. Both algorithms agreed on all warmup/measured queries: 96 reachable and 4 unreachable. Every returned route was independently replayed against permissions and turn-pattern matching outside the timer. The landmark route is still 2,005.318397 m / 49 physical nodes. Outputs are in `jaipur-car-results/`, including relation/barrier/blocked-arc diagnostics and exact route segments.
+
+The real-data test also found 27 restriction-pattern endpoint cases where the geometry-only route fails car validation; the car search returned a valid alternative or no route. A separate same-seed, same-node geometry baseline confirmed **10 of the 100 routes become longer** under the car rules, with no newly unreachable pairs for this workload. The generated-city regression preserved the original 100 query endpoints, distances, and search counters.
+
+A repeat full-car run reproduced every query endpoint, finite distance, reachability flag, and search counter. Its route, exact route segments, relation reports, barrier reports, and blocked-arc reports were byte-identical to the included run. Both new SVGs passed XML parsing. The 5,000-node car-mode smoke run also passed (3 active restrictions, 12 blocked nodes, 44 blocked arcs); overlap/failure-link behavior is covered by the independent history oracle tests.
+
+Timing observations are illustrative on this machine; concurrent verification work was running during some measurements. No cross-version speedup claim is made. The implementation remains static and conservative: lane guidance, time-aware conditions, closures, and traffic are not implemented. MSVC and Clang remain untested.
+
 ## v1.2: all Jaipur road nodes
 
 Release build and all three CTests passed with GCC 15.2.0. Tests now include all-node mode preserving a separate road component and its directions, an independent directed oracle on the full fixture, unchanged numeric-cap behavior, and real-data checks for exactly 31,929 full-graph vertices and finite positive arc weights.

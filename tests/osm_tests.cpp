@@ -55,7 +55,7 @@ int main(int argc,char** argv) {
         check(arc(map,3,2)&&!arc(map,2,3),"reverse one-way");
         check(arc(map,2,4)&&arc(map,4,2),"specific motorcar permission");
         check(arc(map,4,5)&&!arc(map,5,4)&&arc(map,6,4),"roundabout direction");
-        check(map.graph.edges[index(map,2)].size()==1,"duplicate arcs removed");
+        check(map.graph.edges[index(map,2)].size()==2,"parallel way identities preserved");
         oracle(map.graph);
         auto all=parse(fixture,0);
         check(all.graph.points.size()==8&&all.road_nodes==8&&all.component_nodes==6,"all mode keeps every road component");

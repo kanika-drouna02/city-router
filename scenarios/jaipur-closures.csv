@@ -1,0 +1,3 @@
+# SIMULATED closure for offline testing, not a real closure report.
+way_id,segment,direction,reason
+1546907264,11,both,Simulated roadworks on the selected segment

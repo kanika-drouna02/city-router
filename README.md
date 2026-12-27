@@ -1,4 +1,4 @@
-# City Router v1.3.1
+# City Router v1.4
 
 A dependency-free C++17 routing engine with a generated city and a real Jaipur OpenStreetMap dataset. Builds and runs entirely offline: no API calls, packages, or runtime downloads. The Jaipur snapshot was downloaded once and is bundled under `data/`. The generator, XML/command-line parsers, binary min-heap, searches, CSV/SVG writers, and tests are implemented in this repository.
 
@@ -22,9 +22,26 @@ With Visual Studio's default multi-configuration generator, run `./build/Release
 
 Open `results/route.svg` and `results/benchmark.svg` in a browser. `summary.txt` records configuration, snapped endpoints, route distance and timing summary. `route.csv` contains ordered route vertices; `benchmark.csv` contains paired median latencies, route distances, and work counters. `--help` lists options; invalid arguments return a nonzero status. Coordinates accept signed decimal notation (`x,y`), without whitespace or exponent notation. Quote output paths containing spaces.
 
-Route maps use a thick yellow line with a dark outline, labelled START/END markers, and a distance heading. Stroke widths are defined in display coordinates so the route remains visible when fitting the full city into an image. An unreachable route produces a prominent `NO ROUTE FOUND` message. After rebuilding, rerun the route command to regenerate existing SVGs; refresh/reopen the browser if it still displays an older file.
+Route maps preserve the selected thin yellow line (1 px with a 2 px dark outline) and small, dot-only endpoints. Stroke widths use display coordinates rather than map meters. The heading identifies shortest or fastest routing and, for car routes, includes the modeled travel time. An unreachable route produces a prominent `NO ROUTE FOUND` message. After rebuilding, rerun the route command to regenerate existing SVGs; refresh/reopen the browser if it still displays an older file.
 
 An example run is included in `sample-results/`; see `VALIDATION.md` for the tested environment and checks.
+
+## Static closures and traffic scenarios
+
+Use local CSV files to close directed segments and set fixed effective speeds. Both algorithms receive the same frozen scenario for every warmup and measured search. No runtime APIs or downloads are involved. The included files are explicitly **simulated scenarios**, not real closure or traffic reports.
+
+From the project directory in Windows CMD/MinGW, after the build commands:
+
+```cmd
+build\city-router.exe --osm data\jaipur.osm --nodes all --profile car --objective time --closures scenarios\jaipur-closures.csv --traffic scenarios\jaipur-traffic.csv --from-latlon 26.8900,75.7800 --to-latlon 26.9450,75.8400 --seed 42 --queries 100 --repeats 5 --out jaipur-scenario-results
+start "" "jaipur-scenario-results\route.svg"
+```
+
+`--objective distance` finds the shortest permitted route; `--objective time` finds the fastest route under the static speed model. The default remains `distance`. Both report physical distance and modeled travel time separately. Closures affect both objectives; traffic affects the time objective and the reported ETA, without changing distance weights. Use `--objective time` without CSV arguments for a baseline fastest-route run.
+
+The sample long route under the combined scenario is **11.55 km / 16.82 modeled minutes** when optimizing time, or **10.88 km / 23.40 modeled minutes** when optimizing distance. The model-only baseline fastest route is **11.37 km / 15.73 modeled minutes**. All retain the existing car restrictions and barriers and use all 31,929 nodes.
+
+Outputs include `scenario_edges.csv` (all retained arcs, closure/profile decisions, baseline/effective speeds and times), `closures_snapshot.csv` and `traffic_snapshot.csv` (canonical copies of the parsed inputs). `route_edges.csv` now includes the speed and seconds of each selected segment. `benchmark.csv` identifies objective cost and units, plus physical distance and modeled time for each algorithm. [SCENARIOS.md](SCENARIOS.md) documents the CSV schema, assumptions, A* heuristic, audits and tests.
 
 ## Car routing: restrictions, barriers, vehicle profile
 
@@ -80,7 +97,7 @@ The local projection uses earth radius 6,371,000 m and origin 26.919,75.818: x i
 
 `route.csv` adds original OSM node IDs and latitude/longitude columns in OSM mode. The summary includes the input dataset, source/selected counts, projection, snapped geographical endpoints, snap gaps, and reachability counts. `benchmark.csv` adds `found` (1 or 0); unreachable distances are empty. Both algorithms must agree on reachability and on finite distances. Unreachable queries remain in the timing averages, so report their count when comparing performance. A weakly connected crop is not necessarily strongly connected: one-way roads and the cut boundary can make some directions unreachable. No reverse edges are invented to make those routes pass.
 
-The car profile models supported static turn restrictions, node barriers/access, and width/height/weight limits. It does not model lane-level navigation, live closures, traffic, or time-dependent conditions. Applicable conditional turn restrictions fail explicitly; node/way conditional access is conservatively blocked and reported. Snapping still chooses the nearest retained vertex; if that vertex is blocked, car routing reports no route rather than moving the endpoint elsewhere. Cropping can remove routes that leave and re-enter the patch. This remains an offline routing experiment rather than a navigation-ready driving service.
+The car profile models supported static turn restrictions, node barriers/access, width/height/weight limits, and optional static closure/traffic scenarios. It does not model lane-level navigation, live feeds, or conditions changing during a trip. Applicable conditional turn restrictions fail explicitly; node/way conditional access is conservatively blocked and reported. Snapping still chooses the nearest retained vertex; if that vertex is blocked, car routing reports no route rather than moving the endpoint elsewhere. Cropping can remove routes that leave and re-enter the patch. This remains an offline routing experiment rather than a navigation-ready driving service.
 
 ## Map and routing model
 
@@ -88,7 +105,7 @@ In generated mode, coordinates are local Cartesian meters. A seeded xorshift32 g
 
 Generated roads are undirected; imported roads can be directed. Both use positive geometric lengths. Input coordinates snap to the nearest retained road vertex by a linear scan, ties going to the lowest internal vertex ID (ascending OSM IDs for imported data). Displayed distance excludes the gap between each requested coordinate and its snapped vertex. Outside-map coordinates also snap to the nearest retained vertex; snap gaps are reported.
 
-Dijkstra uses zero heuristic. A* uses Euclidean distance to the goal, admissible and consistent by the triangle inequality. Both share the same search loop and handwritten binary heap. Improvements push fresh entries; obsolete entries are discarded when popped. The goal is accepted when removed from the heap. Equal priorities break ties by vertex ID. Different equal-length paths are allowed. The public graph contract requires finite coordinates and valid Euclidean-length edges; `connect` creates an undirected pair and the importer creates directed arcs. Arbitrary smaller edge costs may invalidate A*'s heuristic. Search supports disconnected graphs and reports no route.
+Dijkstra uses zero heuristic. A* uses Euclidean distance to the goal for the distance objective, or that distance divided by the maximum effective allowed speed for the time objective. Both bounds are admissible and consistent under the selected weights. Both algorithms share the same search loop and handwritten binary heap. Improvements push fresh entries; obsolete entries are discarded when popped. The goal is accepted when removed from the heap. Equal priorities break ties by state ID. Different equal-cost paths are allowed. Raw road graphs have finite coordinates and Euclidean-length edges; the prepared car history graph can instead carry positive travel-time costs with the corresponding scaled heuristic. Search supports disconnected graphs and reports no route.
 
 With lazy heap entries, worst-case search time is O((V+E) log(E+1)) and auxiliary space O(V+E). Map storage is O(V+E); coordinate snapping is O(V). No claim is made that A* always runs faster.
 
@@ -98,7 +115,7 @@ For car routing, V and E in those search bounds refer to the prepared history-st
 
 Each invocation pre-generates the same seeded query pairs, independently of the map generator's random consumption. Both algorithms receive every pair, including possible identical endpoints. Each code path warms up on every pair once. Measured repetitions alternate execution order by query and repetition. Each CSV row reports the median duration per algorithm; even-sized samples use the mean of the two central values. The summary averages these query medians. CSV counters describe one deterministic search, not the sum over repetitions.
 
-`steady_clock` measures search allocation, heap operations, and route reconstruction. Map generation/import/subsetting, car-policy/turn-state preparation, snapping, warmup, independent car-route replay, result comparisons, CSV output, and rendering are excluded. Every measured pair is checked for agreement on reachability and distance. Car routes from both algorithms are independently replayed against arc permissions and restriction patterns outside the timed region. The SVG shows paired query medians in microseconds with a shared zero baseline. Query count is limited to 1..10000 and repetitions to 1..100; large combinations can take substantial time.
+`steady_clock` measures search allocation, heap operations, route reconstruction, and physical route metric accumulation. Map generation/import/subsetting, scenario parsing/application, car-policy/turn-state preparation, snapping, warmup, independent route replay, result comparisons, CSV output, and rendering are excluded. Every measured pair is checked for agreement on reachability and objective cost. Routes from both algorithms are independently replayed against permissions, closures, turn patterns, and distance/time arithmetic outside the timed region. Equal fastest-time routes may have different distances, so their selected cost is compared and each route's metrics are exported separately. Benchmark latencies are CPU microseconds, distinct from modeled trip seconds. Query count is limited to 1..10000 and repetitions to 1..100.
 
 For comparisons, record compiler/version, build configuration, command, CPU/OS, and machine load. Run Release on an otherwise idle machine and repeat whole invocations. Seeds reproduce the workload, not wall-clock timings. Timer overhead and system noise dominate tiny routes. Alternating order reduces order bias but does not remove all cache or scheduling effects.
 
@@ -110,4 +127,6 @@ OSM fixture tests cover forward/reverse one-way roads, roundabouts and explicit 
 
 Two further CTests exercise car policies and real Jaipur routing. Fixtures cover no/only turns, same-way U-turns, multiple via ways, exceptions and mode overrides, distinct parallel ways, blocked/open/locked barriers, conditional-rule rejection, dimensions, directional access, and incomplete only-turn movements. An independent bounded-history/Bellman-Ford oracle checks shortest distances and reachability. The real-data test loads all 31,929 nodes and 29 relations, checks the pinned enforcement counts, replays 100 paired routes, and demonstrates 27 cases where a geometry-only route violates the car rules and the car search produces a valid alternative or no route.
 
-`include/routing.hpp` separates graph, generator, heap, search, and render interfaces from the CLI/benchmark driver. Later versions can add contraction-hierarchy preprocessing alongside `search`, or add a cost policy for traffic/weather. A dynamic-cost version must keep costs nonnegative and use a proven lower-bound heuristic (or zero); preprocessing must be invalidated or customized when weights change. These features are not implemented in v1.
+The complete suite now has eight CTests, including SVG style/bounds checks and static scenario tests. Scenario fixtures check CSV parsing/rejection, directed closure detours, closure propagation through turn-history states, speed caps, shortest/fastest differences, all-closed graphs, immutability, and both objectives against an independent all-pairs oracle. The real-data scenario test validates 400 paired queries across baseline/scenario and distance/time objectives on the full graph.
+
+`include/routing.hpp` separates graph, heap, search and rendering from the CLI. `car.hpp` handles vehicle/turn policies and `scenario.hpp` handles frozen closure/speed inputs. Later versions can add contraction hierarchies, weather or time-dependent routing. A dynamic-cost version needs appropriate time-dependent algorithm guarantees and lower bounds; preprocessing must be invalidated or customized when weights change. Static scenarios do not imply that such dynamic features are implemented.

@@ -1,4 +1,5 @@
 #include "car.hpp"
+#include "scenario.hpp"
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -113,12 +114,12 @@ CarRouter prepare_car(const OsmMap& map,const CarProfile& profile) {
     }
     for (std::size_t i=0;i<n;++i) for (auto edge:g.edges[i]) {
         if (edge.id!=car.arcs.size()) throw std::invalid_argument("OSM arcs must have stable consecutive IDs");
-        CarArc arc{i,edge,true,{}};
+        CarArc arc{};arc.from=i;arc.edge=edge;
         auto tags=map.way_tags.find(edge.way);if (tags==map.way_tags.end()) throw std::invalid_argument("missing OSM way tags");
         arc.reason=way_policy(tags->second,profile,edge.forward);
         if (arc.reason.empty()&&!car.node_reasons[i].empty()) arc.reason="from: "+car.node_reasons[i];
         if (arc.reason.empty()&&!car.node_reasons[edge.to].empty()) arc.reason="to: "+car.node_reasons[edge.to];
-        arc.allowed=arc.reason.empty();if (!arc.allowed) ++car.blocked_arcs;
+        arc.allowed=arc.reason.empty();arc.profile_allowed=arc.allowed;if (!arc.allowed) ++car.blocked_arcs;
         by_way[edge.way].push_back(edge.id);outgoing[i].push_back(edge.id);car.arcs.push_back(std::move(arc));
     }
     for (const auto& rule:map.restrictions) {
@@ -267,14 +268,20 @@ CarRouter prepare_car(const OsmMap& map,const CarProfile& profile) {
             auto edge=arc.edge;edge.to=next?n+next-1:arc.edge.to;car.states.edges[s].push_back(edge);
         }
     }
+    initialize_speed_model(car,map);
     return car;
 }
 Result search_car(const CarRouter& car,std::size_t start,std::size_t goal,bool astar) {
     if (start>=car.node_reasons.size()||goal>=car.node_reasons.size()) throw std::out_of_range("car endpoint");
     if (!car.node_reasons[start].empty()||!car.node_reasons[goal].empty()) {
-        Result r;r.distance=std::numeric_limits<double>::infinity();return r;
+        Result r;r.distance=r.cost=r.duration_s=std::numeric_limits<double>::infinity();return r;
     }
-    return search_states(car.states,car.physical,start,goal,astar);
+    auto r=search_states(car.states,car.physical,start,goal,astar,car.heuristic_per_m);
+    if (r.found) {
+        r.distance=0;r.duration_s=0;
+        for (auto id:r.arcs) {r.distance+=car.arcs[id].edge.weight;r.duration_s+=car.arcs[id].time_s;}
+    }
+    return r;
 }
 bool valid_car_route(const CarRouter& car,const Result& route,std::size_t start,std::size_t goal) {
     if (!route.found) return route.path.empty()&&route.arcs.empty()&&std::isinf(route.distance);

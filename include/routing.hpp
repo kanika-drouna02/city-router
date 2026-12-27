@@ -38,6 +38,7 @@ public:
 struct Result {
     bool found = false;
     double distance = 0;
+    double cost = 0, duration_s = 0;
     std::vector<std::size_t> path;
     std::vector<std::size_t> arcs;
     std::size_t settled = 0, relaxed = 0, pushed = 0;
@@ -47,10 +48,10 @@ Graph generate(std::size_t side, std::uint32_t seed);
 std::size_t nearest(const Graph& graph, Point point);
 Result search(const Graph& graph, std::size_t start, std::size_t goal, bool astar);
 Result search_states(const Graph& graph, const std::vector<std::size_t>& physical,
-                     std::size_t start, std::size_t goal, bool astar);
+                     std::size_t start, std::size_t goal, bool astar, double heuristic_per_m=1.0);
 std::uint32_t parse_uint(const std::string& text);
 Point parse_point(const std::string& text);
-void route_svg(const std::string& file, const Graph& graph, const Result& route, bool osm=false);
+void route_svg(const std::string& file, const Graph& graph, const Result& route, bool osm=false, bool fastest=false);
 void chart_svg(const std::string& file, const std::vector<double>& dijkstra,
                const std::vector<double>& astar);
 }

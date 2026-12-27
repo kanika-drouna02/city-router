@@ -1,5 +1,17 @@
 # Validation
 
+## v1.4: frozen closure and traffic scenarios
+
+Release build with GCC 15.2.0 and all **eight CTests passed**, including the existing routing/OSM/car tests, updated thin-line/dot SVG checks, a static-scenario unit suite, and full-graph scenario integration. Scenario tests cover CSV quoting/BOM/CRLF/comments/malformed rows, valid direction/segment selectors, closure propagation through all history states, speed caps, baseline immutability, all-closed graphs, distinct distance/time objectives and an independent all-pairs cost/heuristic oracle.
+
+The full Jaipur scenario integration validates **400 paired queries** across baseline/scenario and distance/time objectives, all on the same 31,929 physical nodes. Existing 28 active turn restrictions and 58 blocked profile nodes remain in force. The example closes one additional directed arc and selects 38 speed overrides; scenario totals are 175 blocked arcs and 66,872 allowed arcs. Three separate 100-query / 5-repetition CLI benchmarks passed all cost and route-replay checks, each with 96 reachable / 4 unreachable queries.
+
+The long-route demonstration produced baseline-fastest 11,369.2 m / 15.7263 modeled minutes; scenario-shortest 10,875.3 m / 23.4008 modeled minutes; scenario-fastest 11,545.6 m / 16.8229 modeled minutes. Inputs are explicitly simulated, not live traffic or closure reports. Timings are illustrative machine observations; the model's trip seconds are separate from benchmark CPU microseconds.
+
+The original generated-city endpoints, distances and work counters still match all 100 v1.0 sample queries. The user's selected 2:1 outline/route width and dot-only endpoints are now maintained in the renderer. Original OSM snapshots are unchanged; no runtime network dependency was added.
+
+Replaying the canonical closure/traffic snapshots with a different repetition count reproduced every query endpoint, reachability flag, physical/time/objective metric, work counter, selected route segment, and audit CSV exactly (CPU timings excluded). An independent standard-library audit verified all 67,047 arc records per run, speed/time arithmetic, exclusion of closed/profile-blocked arcs, route continuity and totals, objective units, blank unreachable CSV metrics, SVG validity and the thin-line/dot style across all three demonstrations. Invalid scenario/mode combinations and missing inputs returned error status 1.
+
 ## v1.3.1: visible route overlay
 
 The SVG renderer now uses a fixed display canvas, a 7-pixel yellow route with a dark halo and non-scaling stroke, START/END markers, and a route-distance heading. A dedicated regression test checks visibility width, all route coordinates inside the map, drawing order above roads, north-up orientation, and a prominent no-route message.

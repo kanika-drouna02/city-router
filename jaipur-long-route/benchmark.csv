@@ -1,2 +1,2 @@
 query,start,goal,dijkstra_us,astar_us,distance,dijkstra_settled,astar_settled,dijkstra_relaxed,astar_relaxed,dijkstra_pushes,astar_pushes,found
-0,7941,25714,2717.3000000000002,452.5,5240.3625725114789,10463,2196,21905,4357,11115,2392,1
+0,7941,25714,2003.3,519,5240.3625725114789,10463,2196,21905,4357,11115,2392,1

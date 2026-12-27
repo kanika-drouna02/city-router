@@ -1,6 +1,6 @@
 City Router v1.3.1
 Seed: 42 (zero maps to RNG state 1)
-Dataset: data\jaipur.osm
+Dataset: outputs/city-router/data/jaipur.osm
 Source OSM nodes: 35112
 Source OSM ways: 7993
 Source accepted road vertices: 31929
@@ -12,7 +12,7 @@ Coordinates: x east, y north, approximate local meters
 Road directions: OSM oneway and roundabout tags
 Attribution: (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright
 Profile: car
-Restriction supplement: data\jaipur-restrictions.osm
+Restriction supplement: outputs/city-router/data\jaipur-restrictions.osm
 Source restriction relations: 29
 Car width/height/weight (m,m,t): 1.8,1.6,1.5
 Applied restrictions: 28
@@ -40,9 +40,9 @@ Goal snap gap (m): 29.5166160197
 Route found: 1
 Route distance (m, between snapped nodes): 10708.0607267
 Route nodes: 339
-Dijkstra mean of query medians (us): 2717.3
-A* mean of query medians (us): 452.5
-Compiler: MSVC 1951
+Dijkstra mean of query medians (us): 2003.3
+A* mean of query medians (us): 519
+Compiler: 15.2.0
 Timing includes search allocations and path reconstruction.
 Selected latitude range: 26.8738621 .. 26.9745923
 Selected longitude range: 75.7630252 .. 75.8501939

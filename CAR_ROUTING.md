@@ -1,6 +1,6 @@
 # Static car routing
 
-The v1.3 car profile enforces supported map rules for a generic through-traveling car. It optimizes **distance in projected meters**, not travel time. It uses only C++17 and the pinned local OSM files; no network calls occur at build/run time.
+The car profile enforces supported map rules for a generic through-traveling car. Since v1.4 it supports both **distance in projected meters** and **modeled static travel time in seconds**, with optional local closure/traffic CSVs. It uses only C++17 and the pinned local OSM files; no network calls occur at build/run time. See [SCENARIOS.md](SCENARIOS.md) for the speed model and frozen scenario format.
 
 ## Road identities and turn history
 
@@ -24,7 +24,7 @@ Node permissions apply even when no barrier tag exists. Locked nodes are blocked
 
 `maxwidth`, `maxwidth:physical`, `maxheight`, `maxheight:physical`, and `maxweight` are checked on nodes and ways. Plain decimal values and metric `m`/`t` suffixes are supported; `none` means no limit. Unrecognized units/values are conservatively blocked and reported. Impassable ways are blocked. Motorcar/motor-vehicle/vehicle one-way overrides take precedence over generic one-way values; unsupported one-way modes such as alternating operation are blocked in car mode.
 
-Relevant node/way conditional permissions are blocked because this profile has no departure-time evaluator. Lane-specific rules, physical barriers mapped only as intersecting lines, holiday schedules, closures, traffic, and travel-time optimization remain outside this version. Data omissions cannot be inferred from road geometry.
+Relevant node/way conditional permissions are blocked because this profile has no departure-time evaluator. Lane-specific rules, physical barriers mapped only as intersecting lines, holiday schedules, live feeds and conditions changing during travel remain outside this version. Static closure and speed inputs are supported separately by the scenario layer; they cannot reopen a profile-blocked movement. Data omissions cannot be inferred from road geometry.
 
 All selected geometry nodes remain available for inspection, including nodes that a car cannot use. A blocked start or destination produces no route, including a same-node query. The engine does not silently snap to a different road. Roads filtered out by the base supported-road/private-access importer are outside the routing domain; the car profile cannot add them back.
 

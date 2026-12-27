@@ -1,0 +1,4 @@
+# SIMULATED effective speeds, fixed for the complete run, not observed traffic.
+way_id,segment,direction,speed_kph,reason
+862509168,*,both,8,Simulated slow corridor
+1546907264,*,both,5,Simulated congestion near roadworks

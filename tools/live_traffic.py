@@ -299,7 +299,7 @@ def coverage_overlay(destination, baseline, audits, fixture=False, replay=False,
         if sample and markers:
             ET.SubElement(marker_layer, tag('circle'), {
                 'cx': str((a[0] + b[0]) / 2), 'cy': str((a[1] + b[1]) / 2),
-                'r': '4', 'fill': COVERAGE_COLORS[category], 'stroke': 'none'})
+                'r': '5', 'fill': COVERAGE_COLORS[category], 'stroke': 'none'})
         path = ET.SubElement(colored, tag('path'), {'d': f'M {a[0]} {a[1]} L {b[0]} {b[1]}',
                             'stroke': COVERAGE_COLORS[category], 'vector-effect': 'non-scaling-stroke',
                             'stroke-width': '2' if sample else '1',

@@ -1,0 +1,30 @@
+relation_id,status,detail,patterns
+19229318,"applied","via-node no_u_turn",1
+21125572,"applied","via-node no_right_turn",1
+21128750,"applied","via-way no_right_turn",1
+21151672,"applied","via-way no_right_turn",1
+21151696,"applied","via-node no_u_turn",1
+21155764,"applied","via-way no_right_turn",1
+21155869,"applied","via-node no_right_turn",1
+21163968,"applied","via-node no_right_turn",1
+21169458,"applied","via-node no_right_turn",1
+21169525,"inactive","from way 1546262037 excluded by road/access filter or crop",0
+21170358,"applied","via-node no_right_turn",1
+21180737,"applied","via-node no_right_turn",1
+21180743,"applied","via-node no_right_turn",1
+21180757,"applied","via-node no_right_turn",1
+21181208,"applied","via-way no_right_turn",1
+21181951,"applied","via-node no_right_turn",1
+21186020,"applied","via-node no_right_turn",1
+21186424,"applied","via-node no_right_turn",1
+21186426,"applied","via-node no_right_turn",1
+21190737,"applied","via-node no_right_turn",1
+21191460,"applied","via-node no_right_turn",1
+21191522,"applied","via-node no_right_turn",1
+21191554,"applied","via-node no_right_turn",1
+21194851,"applied","via-way no_u_turn",1
+21194852,"applied","via-way no_u_turn",1
+21198660,"applied","via-node no_right_turn",1
+21199059,"applied","via-node no_right_turn",1
+21199213,"applied","via-node no_right_turn",1
+21199398,"applied","via-node no_right_turn",1

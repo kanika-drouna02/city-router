@@ -1,0 +1,98 @@
+{
+  "provider": "TomTom Flow Segment Data v4",
+  "status": "PARTIAL_LIVE_COVERAGE",
+  "data_mode": "LIVE_NETWORK_OR_RECENT_CACHE",
+  "provider_measurement_timestamp": "NOT_SUPPLIED",
+  "key_saved": false,
+  "route_svg": "live-results\\run-20261228T174615551686Z\\route\\route.svg",
+  "local_daily_limit": 50,
+  "local_monthly_limit": 1000,
+  "max_per_run": 3,
+  "cache_ttl_seconds": 300,
+  "second_pass_enabled": true,
+  "benchmark": {
+    "seed": 42,
+    "queries": 10,
+    "repeats": 5
+  },
+  "matching": "APPROXIMATE one-way geometry; not verified lane/directional map conflation",
+  "unsupported": [
+    "lane-level live traffic",
+    "scheduled conditions",
+    "full-network live coverage",
+    "provider measurement-time freshness"
+  ],
+  "requests_this_run": 0,
+  "target_segments": 3,
+  "passes": [
+    {
+      "pass_number": 1,
+      "samples": 2,
+      "network_attempts": 0
+    },
+    {
+      "pass_number": 2,
+      "samples": 1,
+      "network_attempts": 0
+    }
+  ],
+  "applied_segments": 3,
+  "retained_directed_arcs": 67047,
+  "unobserved_or_unapplied_arcs": 67044,
+  "failure": null,
+  "route_coverage": {
+    "route_segments": {
+      "BASELINE_ESTIMATE": 340,
+      "TOMTOM_CACHED": 3
+    },
+    "route_length_m_by_source": {
+      "BASELINE_ESTIMATE": 11253.367619547435,
+      "TOMTOM_CACHED": 115.86807800539137
+    },
+    "route_total_length_m": 11369.235697552826,
+    "route_tomtom_informed_length_m": 115.868078005391,
+    "distance_by_retrieval": [
+      {
+        "source": "FETCHED_NOW",
+        "length_m": 0.0,
+        "percent": 0.0
+      },
+      {
+        "source": "CACHED_RECENT",
+        "length_m": 115.86807800539137,
+        "percent": 1.0191369155125478
+      },
+      {
+        "source": "BASELINE_ESTIMATE",
+        "length_m": 11253.367619547435,
+        "percent": 98.98086308448745
+      }
+    ],
+    "route_coverage_csv": "live-results\\run-20261228T174615551686Z\\route\\route_coverage.csv"
+  },
+  "comparison": {
+    "rows": [
+      {
+        "route": "BASELINE_ORIGINAL_MODEL",
+        "distance_m": 11369.23569755283,
+        "modeled_time_s": 943.5793641378185,
+        "traversable": 1
+      },
+      {
+        "route": "BASELINE_UNDER_FROZEN_TRAFFIC",
+        "distance_m": 11369.23569755283,
+        "modeled_time_s": 947.8249811337865,
+        "traversable": 1
+      },
+      {
+        "route": "TRAFFIC_ROUTE_UNDER_FROZEN_TRAFFIC",
+        "distance_m": 11369.23569755283,
+        "modeled_time_s": 947.8249811337865,
+        "traversable": 1
+      }
+    ],
+    "svg": "live-results\\run-20261228T174615551686Z\\comparison.svg",
+    "csv": "live-results\\run-20261228T174615551686Z\\comparison.csv"
+  },
+  "auto_opened": true
+}

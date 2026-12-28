@@ -1,0 +1,64 @@
+City Router v1.4
+Seed: 42 (zero maps to RNG state 1)
+Objective: time
+Cost unit: seconds
+Dataset: F:\std\PROJECTS\city-router-v1\city-router\data\jaipur.osm
+Source OSM nodes: 35112
+Source OSM ways: 7993
+Source accepted road vertices: 31929
+Largest weak component: 31623
+Requested node cap: all
+Selection: all supported road vertices, including disconnected components
+Projection origin lat,lon: 26.919,75.818
+Coordinates: x east, y north, approximate local meters
+Road directions: OSM oneway and roundabout tags
+Attribution: (c) OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright
+Profile: car
+Restriction supplement: F:\std\PROJECTS\city-router-v1\city-router\data\jaipur-restrictions.osm
+Source restriction relations: 29
+Car width/height/weight (m,m,t): 1.8,1.6,1.5
+Applied restrictions: 28
+Car-exempt restrictions: 0
+Inactive restriction reports: 1
+Restriction patterns: 28
+Routing states: 31991
+Barrier-tagged nodes: 228
+Blocked nodes: 58
+Blocked directed arcs: 174
+Allowed directed arcs: 66873
+Policy: generic through-car; ambiguous barriers and unsupported access/dimensions are blocked
+Scenario: static manual/simulated inputs; frozen before warmup
+Closures input: live-results\run-20261228T174236363251Z\live-closures.csv
+Traffic input: live-results\run-20261228T174236363251Z\live-traffic.csv
+Closure rows: 0
+Traffic rows: 2
+Scenario-selected closed arcs: 0
+Scenario-selected speed arcs: 2
+Speed requests capped to baseline: 0
+A* heuristic cost per meter: 0.06
+Travel times use assumed class speeds capped by supported numeric OSM maxspeed; not live traffic.
+Nodes: 31929
+Directed arcs: 67047
+Queries: 10
+Repeats per query: 5
+Reachable benchmark queries: 10
+Unreachable benchmark queries: 0
+Requested start: -3767.57355585,-3224.65287269
+Requested goal: 2181.22679549,2891.06809276
+Snapped start node: 12284 (-3763.33007826,-3230.49060634)
+Snapped goal node: 4726 (2158.2743408,2909.62652602)
+Start snap gap (m): 7.21707947538
+Goal snap gap (m): 29.5166160197
+Route found: 1
+Route distance (m, between snapped nodes): 11369.2356976
+Route objective cost: 946.624571982
+Route modeled travel time (s): 946.624571982
+Route nodes: 344
+Dijkstra mean of query medians (us): 2042.37
+A* mean of query medians (us): 987.84
+Compiler: 15.2.0
+Timing includes search allocations and path reconstruction; excludes scenario preparation and route replay.
+Selected latitude range: 26.8738621 .. 26.9745923
+Selected longitude range: 75.7630252 .. 75.8501939
+Snapped start lat,lon: 26.8899475,75.7800428
+Snapped goal lat,lon: 26.9451669,75.8397685

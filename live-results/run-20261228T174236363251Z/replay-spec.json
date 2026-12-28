@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "start": "26.8900,75.7800",
+  "goal": "26.9450,75.8400",
+  "seed": 42,
+  "queries": 10,
+  "repeats": 5,
+  "fixture": false,
+  "router_sha256": "fc4f4109409c3eebbe2813dbf886a476fa9a39f8e66bd46da28142bc916ec2b3",
+  "map_sha256": "80759fc25fce81601eaac5c01522b223e6f5d6de186f4d8834bd37382b773f37",
+  "restrictions_sha256": "6ae9529caccbb129fec90883900360614c6ae1791b36739d5cf02101918cb160",
+  "files": {
+    "live-closures.csv": "e9f13a411b15d23825bdf0d56c50aa079a91cff323616d82cd0fbbb8407d43ef",
+    "live-traffic.csv": "fb40355faf66f4a5befa4c3e8d05a849a59437173a3b65c3f2cd92fee2a73865",
+    "live-observations.csv": "9107c76f57019de723268b13d5fb283d98ed705a6a4143eb1a6be6291e2d5890",
+    "sampled-targets.csv": "3b6dd3efa1877704ab555f634d2cbfae2f93d7aee796b7841c3829df782345b1"
+  },
+  "route_edges_sha256": "cdf8b751542b39d4a8baeb531687f13bbc6561303bc39b8df91666fa656aeb32"
+}

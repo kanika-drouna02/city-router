@@ -107,6 +107,41 @@ class ConnectorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             self.assertFalse(live.traffic_directions_svg(Path(folder))['available'])
 
+    def test_map_registry_and_restriction_sources(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);osm=root/'jaipur-expanded.osm';osm.write_text('fixture')
+            with mock.patch.object(live,'sha256',return_value=live.EXPANDED_MAP):
+                rules,metadata=live.map_inputs(osm)
+                self.assertIsNone(rules);self.assertEqual(metadata['map_sha256'],live.EXPANDED_MAP)
+            with mock.patch.object(live,'sha256',return_value='unknown'):
+                with self.assertRaises(live.StopLive):live.map_inputs(osm)
+            central=root/'jaipur.osm';central.write_text('fixture')
+            supplement=root/'jaipur-restrictions.osm';supplement.write_text('fixture')
+            def hashed(path):
+                return live.PINNED_MAP if path==central else live.MAP_SNAPSHOTS[live.PINNED_MAP]['restrictions_sha256']
+            with mock.patch.object(live,'sha256',side_effect=hashed):
+                rules,metadata=live.map_inputs(central)
+                self.assertEqual(rules,supplement)
+            with mock.patch.object(live,'sha256',return_value=live.EXPANDED_MAP):
+                with self.assertRaises(live.StopLive):live.map_inputs(central)
+        self.assertIsNone(live.parser().parse_args([]).osm)
+        self.assertEqual((live.DAILY_LIMIT,live.MONTHLY_LIMIT),(50,1000))
+
+    def test_background_batching_preserves_geometry_and_style(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'route.svg'
+            ds=[f'M {i} 0 L {i} 1' for i in range(1001)]
+            paths=''.join('<path d="'+d+'"/>' for d in ds)
+            path.write_text('<svg xmlns="'+live.SVG_NS+'"><g id="road-layer" opacity="0.72" stroke="#43546d">'+paths+'</g><path id="route-path" stroke="#ffe34d" d="M 0 0 L 1 1"/></svg>')
+            self.assertTrue(live.compact_background(path))
+            root=live.ET.parse(path).getroot();roads=root.find(".//*[@id='road-layer']")
+            self.assertEqual(len(roads),1);self.assertEqual(roads[0].get('d'),' '.join(ds))
+            self.assertEqual(roads.get('opacity'),'0.72')
+            self.assertEqual(root.find(".//*[@id='route-path']").get('stroke'),'#ffe34d')
+            self.assertFalse(live.compact_background(path))
+            path.write_text('<svg xmlns="'+live.SVG_NS+'"><g id="road-layer">'+paths.replace('<path ', '<path stroke="red" ',1)+'</g></svg>')
+            self.assertFalse(live.compact_background(path))
+
     def test_closed_route_or_misplaced_overlay_is_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
             base,route,audits=self.coverage_fixture(folder)

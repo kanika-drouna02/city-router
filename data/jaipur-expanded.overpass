@@ -1,0 +1,6 @@
+[out:xml][timeout:120][maxsize:268435456];
+way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"](26.760,75.630,27.080,75.960)->.roads;
+rel(bw.roads)["type"~"^restriction(:.*)?$"]->.turns;
+(.roads;.turns;);
+(._;>>;);
+out body;

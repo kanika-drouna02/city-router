@@ -5,6 +5,7 @@ Run: python tests/test_live_integration.py --router build-local/city-router.exe 
 import argparse
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
 from unittest import mock
@@ -19,6 +20,8 @@ def main():
     parser.add_argument('--router', required=True)
     parser.add_argument('--osm', required=True)
     args = parser.parse_args()
+    args.router = str(Path(args.router).resolve())
+    args.osm = str(Path(args.osm).resolve())
     calls = []
 
     def fixture(target, key):
@@ -70,7 +73,12 @@ def main():
             with mock.patch.object(live, 'observation', side_effect=forbidden), \
                  mock.patch.object(live.getpass, 'getpass', side_effect=forbidden), \
                  mock.patch.object(live, 'exclusive_lock', side_effect=forbidden):
-                replay, reproduced = live.run(cli, transport=forbidden, state_directory=state)
+                saved_cwd=Path.cwd();saved_osm=cli.osm
+                try:
+                    os.chdir(Path(args.osm).parent.parent);cli.osm=None
+                    replay, reproduced = live.run(cli, transport=forbidden, state_directory=state)
+                finally:
+                    os.chdir(saved_cwd);cli.osm=saved_osm
                 assert reproduced['requests_this_run'] == 0 and reproduced['route_reproduced']
                 assert (state/'usage.json').read_bytes() == state_before
                 assert (first/'route/route_edges.csv').read_bytes() == (replay/'route/route_edges.csv').read_bytes()
@@ -102,7 +110,7 @@ def main():
             assert len(failed_calls) == 3
             ledger = json.loads((quota_state/'usage.json').read_text())
             assert ledger['quota_blocked'] and ledger['month_count'] == 3
-    print('PASS: 31,929-node C++ integration; turn directions, traffic-colored direction SVG, shared two-pass cap, cache, offline replay, integrity, comparison, 429 stop. Zero real HTTP.')
+    print('PASS: Full-network C++ integration; turn directions, traffic-colored direction SVG, shared two-pass cap, cache, offline replay, integrity, comparison, 429 stop. Zero real HTTP.')
 
 
 if __name__ == '__main__':

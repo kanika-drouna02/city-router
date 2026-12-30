@@ -1,0 +1,39 @@
+{
+  "provider": "https://overpass-api.de/api/interpreter",
+  "retrieved_utc": "2026-12-30T19:27:50.243237+00:00",
+  "osm_base_utc": "2026-12-30T19:25:00Z",
+  "query_bbox_south_west_north_east": [
+    26.76,
+    75.63,
+    27.08,
+    75.96
+  ],
+  "source_bounds_south_west_north_east": [
+    26.7352062,
+    75.5388504,
+    27.1504422,
+    76.0535205
+  ],
+  "bytes": 47058455,
+  "sha256": "ccbbed8894a6345c35cb26faa7bf5366d83fe413da166d88d20634e050b5c131",
+  "source_objects": {
+    "node": 403670,
+    "way": 83577,
+    "relation": 80
+  },
+  "conditional_relation_ids": [],
+  "attribution": "OpenStreetMap contributors",
+  "license": "ODbL 1.0",
+  "query_file": "jaipur-expanded.overpass",
+  "restrictions": "Embedded relations and their complete member way/node geometry; no separate supplement",
+  "validated_graph": {
+    "road_nodes": 371864,
+    "directed_arcs": 794759,
+    "largest_weak_component": 370557,
+    "car_applied_restrictions": 77,
+    "inactive_restriction_reports": 3,
+    "blocked_nodes": 575,
+    "blocked_directed_arcs": 5098,
+    "routing_states": 372036
+  }
+}

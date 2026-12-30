@@ -7,3 +7,10 @@
 /jaipur-baseline-time-results/
 /jaipur-scenario-results/
 /jaipur-scenario-distance-results/
+
+/live-results/
+/expanded-results/
+/directions-results/
+/.live-state/
+__pycache__/
+*.pyc

@@ -19,6 +19,13 @@ import webbrowser
 import xml.etree.ElementTree as ET
 
 PINNED_MAP = '80759fc25fce81601eaac5c01522b223e6f5d6de186f4d8834bd37382b773f37'
+EXPANDED_MAP = 'ccbbed8894a6345c35cb26faa7bf5366d83fe413da166d88d20634e050b5c131'
+MAP_SNAPSHOTS = {
+    PINNED_MAP: dict(name='Jaipur central', filename='jaipur.osm',
+                    restrictions_sha256='6ae9529caccbb129fec90883900360614c6ae1791b36739d5cf02101918cb160'),
+    EXPANDED_MAP: dict(name='Jaipur and outskirts', filename='jaipur-expanded.osm', restrictions_sha256=None),
+}
+
 DAILY_LIMIT, MONTHLY_LIMIT, CACHE_SECONDS = 50, 1000, 300
 
 
@@ -209,9 +216,13 @@ def spatial_match(target, flow):
                 distance_m=best if math.isfinite(best) else None, alignment=alignment)
 
 
-def read_csv(path):
+def iter_csv(path):
     with path.open(encoding='utf-8-sig', newline='') as stream:
-        return list(csv.DictReader(stream))
+        yield from csv.DictReader(stream)
+
+
+def read_csv(path):
+    return list(iter_csv(path))
 
 
 def write_csv(path, fields, rows):
@@ -358,10 +369,15 @@ def open_route(svg):
 
 def select_targets(directory, maximum, exclude=(), allow_empty=False):
     nodes = {p['osm_node_id']: p for p in read_csv(directory / 'route.csv')}
-    all_arcs = read_csv(directory / 'scenario_edges.csv')
-    directions = {(a['way_id'], a['segment'], a['direction']) for a in all_arcs}
+    route_edges = read_csv(directory/'route_edges.csv')
+    route_segments = {(e['way_id'], e['segment']) for e in route_edges}
+    directions, total_arcs = set(), 0
+    for arc in iter_csv(directory/'scenario_edges.csv'):
+        total_arcs += 1
+        if (arc['way_id'], arc['segment']) in route_segments:
+            directions.add((arc['way_id'], arc['segment'], arc['direction']))
     eligible, seen = [], set()
-    for edge in read_csv(directory / 'route_edges.csv'):
+    for edge in route_edges:
         direction = 'forward' if edge['forward'] == '1' else 'backward'
         reverse = 'backward' if direction == 'forward' else 'forward'
         identity = (edge['way_id'], edge['segment'], direction)
@@ -375,10 +391,10 @@ def select_targets(directory, maximum, exclude=(), allow_empty=False):
                              from_lat=lat1, from_lon=lon1, to_lat=lat2, to_lon=lon2))
     count = min(maximum, len(eligible))
     if not count and allow_empty:
-        return [], len(all_arcs)
+        return [], total_arcs
     if not count:
         raise StopLive('No suitable one-way route segments; no network request made.')
-    return [eligible[math.floor((i + .5) * len(eligible) / count)] for i in range(count)], len(all_arcs)
+    return [eligible[math.floor((i + .5) * len(eligible) / count)] for i in range(count)], total_arcs
 
 
 def sha256(path):
@@ -390,7 +406,8 @@ def comparison(directory, baseline, destination, coverage, replay=False, fixture
     tag = lambda name: '{' + SVG_NS + '}' + name
     old = read_csv(baseline / 'route_edges.csv')
     new = read_csv(destination / 'route_edges.csv')
-    scenario = {row['arc_id']: row for row in read_csv(destination / 'scenario_edges.csv')}
+    needed = {row['arc_id'] for row in old}
+    scenario = {row['arc_id']: row for row in iter_csv(destination/'scenario_edges.csv') if row['arc_id'] in needed}
     legal = all(scenario[row['arc_id']]['allowed'] == '1' for row in old)
     frozen_time = sum(float(scenario[row['arc_id']]['travel_time_s']) for row in old) if legal else None
     rows = []
@@ -432,15 +449,36 @@ def write_snapshot(directory, args, router, osm, restrictions, fixture):
     names = ['live-closures.csv', 'live-traffic.csv', 'live-observations.csv', 'sampled-targets.csv']
     spec = dict(version=1, start=args.start, goal=args.goal, seed=42, queries=10, repeats=5,
                 fixture=fixture, router_sha256=sha256(router), map_sha256=sha256(osm),
-                restrictions_sha256=sha256(restrictions),
+                restrictions_sha256=sha256(restrictions) if restrictions else None,
                 files={name: sha256(directory/name) for name in names},
                 route_edges_sha256=sha256(directory/'route/route_edges.csv'))
     atomic_json(directory/'replay-spec.json', spec)
 
 
-def routing_command(args, router, osm):
-    return [str(router), '--osm', str(osm), '--nodes', 'all', '--profile', 'car', '--objective', 'time',
+def routing_command(args, router, osm, restrictions=None):
+    command = [str(router), '--osm', str(osm), '--nodes', 'all', '--profile', 'car', '--objective', 'time',
             '--from-latlon', args.start, '--to-latlon', args.goal, '--seed', '42', '--queries', '10', '--repeats', '5']
+    if restrictions:
+        command += ['--restrictions', str(restrictions)]
+    return command
+
+
+def compact_background(file):
+    """Batch uniform background segments without changing road/route geometry."""
+    if not file.exists():
+        return False
+    ET.register_namespace('', SVG_NS)
+    tree = ET.parse(file)
+    group = tree.getroot().find(".//*[@id='road-layer']")
+    if group is None or len(group) < 1000:
+        return False
+    tag = '{' + SVG_NS + '}path'
+    if any(child.tag != tag or set(child.attrib) != {'d'} or len(child) for child in group):
+        return False  # Preserve nonuniform/user-customized background elements.
+    geometry = ' '.join(child.get('d') for child in group)
+    group[:] = [ET.Element(tag, {'id': 'road-geometry', 'd': geometry})]
+    tree.write(file, encoding='utf-8', xml_declaration=True)
+    return True
 
 
 def traffic_directions_svg(destination):
@@ -466,6 +504,9 @@ def traffic_directions_svg(destination):
 def finish_outputs(args, directory, baseline, destination, audits, manifest, fixture, replay=False, can_open=True):
     if 'Route found: 1' not in (destination/'summary.txt').read_text(encoding='utf-8'):
         raise StopLive('No traversable traffic-aware route. No viewer opened.')
+    compact_background(baseline/'route.svg')
+    compact_background(destination/'route.svg')
+    compact_background(destination/'directions.svg')
     svg = destination / 'route.svg'
     text = svg.read_text(encoding='utf-8').replace('min (model)', 'min (partial live/model)')
     credit = '<text x="650" y="1060" font-family="sans-serif" font-size="13" fill="#a2b0c4">Traffic &#169; TomTom | partial approximate snapshot</text>'
@@ -513,8 +554,8 @@ def replay_run(args, router, osm, restrictions, child_env):
             spec.get('repeats') != 5 or type(spec.get('fixture')) is not bool):
         raise StopLive('Unsupported replay specification.')
     for path, field in [(router, 'router_sha256'), (osm, 'map_sha256'), (restrictions, 'restrictions_sha256')]:
-        if sha256(path) != spec[field]:
-            raise StopLive('Replay input changed: ' + path.name + '. No requests made.')
+        if (sha256(path) if path else None) != spec[field]:
+            raise StopLive('Replay input changed: ' + (path.name if path else 'restriction source') + '. No requests made.')
     names = ['live-closures.csv', 'live-traffic.csv', 'live-observations.csv', 'sampled-targets.csv']
     for name in names:
         if sha256(source/name) != spec['files'][name]:
@@ -524,7 +565,7 @@ def replay_run(args, router, osm, restrictions, child_env):
     directory.mkdir(parents=True)
     for name in names:
         (directory/name).write_bytes((source/name).read_bytes())
-    common = routing_command(args, router, osm)
+    common = routing_command(args, router, osm, restrictions)
     baseline, destination = directory/'baseline', directory/'route'
     subprocess.run(common + ['--out', str(baseline)], check=True, env=child_env)
     subprocess.run(common + ['--closures', str(directory/'live-closures.csv'), '--traffic',
@@ -542,13 +583,33 @@ def replay_run(args, router, osm, restrictions, child_env):
                           replay=True, can_open=not spec['fixture'])
 
 
+def map_inputs(osm):
+    digest = sha256(osm)
+    if digest not in MAP_SNAPSHOTS:
+        raise StopLive('Map differs from the registered Jaipur snapshots; matching must be revalidated.')
+    metadata = MAP_SNAPSHOTS[digest]
+    restrictions = osm.parent/'jaipur-restrictions.osm' if metadata['restrictions_sha256'] else None
+    if restrictions and (not restrictions.is_file() or sha256(restrictions) != metadata['restrictions_sha256']):
+        raise StopLive('Central Jaipur restriction supplement is missing or changed.')
+    if not restrictions and osm.name == 'jaipur.osm':
+        raise StopLive('Keep the expanded snapshot named jaipur-expanded.osm to avoid the legacy supplement auto-loader.')
+    return restrictions, dict(name=metadata['name'], map_sha256=digest,
+                              restrictions='separate pinned supplement' if restrictions else 'embedded in road snapshot')
+
+
 def run(args, transport=http_flow, key=None, state_directory=None):
-    router, osm = Path(args.router).resolve(), Path(args.osm).resolve()
-    restrictions = osm.parent / 'jaipur-restrictions.osm'
-    if not router.is_file() or not osm.is_file() or not restrictions.is_file():
-        raise StopLive('Router executable, map or restriction supplement missing. Build v1.4 first.')
-    if sha256(osm) != PINNED_MAP:
-        raise StopLive('Map differs from pinned Jaipur snapshot; matching must be revalidated.')
+    router = Path(args.router).resolve()
+    map_name = 'data/jaipur-expanded.osm'
+    if args.replay and not args.osm:
+        saved = json.loads((Path(args.replay)/'replay-spec.json').read_text(encoding='utf-8'))
+        metadata = MAP_SNAPSHOTS.get(saved.get('map_sha256'))
+        if not metadata:
+            raise StopLive('Replay references an unregistered map snapshot. No requests made.')
+        map_name = str(Path('data')/metadata['filename'])
+    osm = Path(args.osm or map_name).resolve()
+    if not router.is_file() or not osm.is_file():
+        raise StopLive('Router executable or map missing. Install the expanded map or pass --osm data/jaipur.osm.')
+    restrictions, dataset = map_inputs(osm)
     child_env = {k: v for k, v in os.environ.items() if k.upper() != 'TOMTOM_API_KEY'}
     if args.replay:
         return replay_run(args, router, osm, restrictions, child_env)
@@ -560,10 +621,11 @@ def run(args, transport=http_flow, key=None, state_directory=None):
         normalize_ledger(ledger, utcnow()); atomic_json(ledger_path, ledger)
         directory = Path(args.out) / ('run-' + utcnow().strftime('%Y%m%dT%H%M%S%fZ'))
         directory.mkdir(parents=True)
-        common = routing_command(args, router, osm)
+        common = routing_command(args, router, osm, restrictions)
         baseline, destination = directory/'baseline', directory/'route'
         subprocess.run(common + ['--out', str(baseline)], check=True, env=child_env)
         first_limit = (args.max_requests + 1)//2 if args.second_pass else args.max_requests
+        compact_background(baseline/'route.svg')
         targets, total = select_targets(baseline, first_limit)
         if key is None:
             key = os.environ.get('TOMTOM_API_KEY')
@@ -580,7 +642,7 @@ def run(args, transport=http_flow, key=None, state_directory=None):
                         provider_measurement_timestamp='NOT_SUPPLIED', key_saved=False, route_svg=None,
                         local_daily_limit=DAILY_LIMIT, local_monthly_limit=MONTHLY_LIMIT,
                         max_per_run=args.max_requests, cache_ttl_seconds=CACHE_SECONDS,
-                        second_pass_enabled=args.second_pass,
+                        second_pass_enabled=args.second_pass, dataset=dataset,
                         benchmark=dict(seed=42, queries=10, repeats=5),
                         matching='APPROXIMATE one-way geometry; not verified lane/directional map conflation',
                         unsupported=['lane-level live traffic', 'scheduled conditions', 'full-network live coverage', 'provider measurement-time freshness'])
@@ -622,6 +684,7 @@ def run(args, transport=http_flow, key=None, state_directory=None):
                 if pass_index == 0 and args.second_pass:
                     remaining = args.max_requests - len(attempted)
                     excluded = {(t['way_id'], t['segment'], t['direction']) for t in attempted}
+                    compact_background(output/'route.svg')
                     targets, _ = select_targets(output, remaining, exclude=excluded, allow_empty=True)
                     if not targets:
                         # No further suitable samples: use the first pass's frozen inputs.
@@ -651,9 +714,9 @@ def run(args, transport=http_flow, key=None, state_directory=None):
 
 def parser():
     result = argparse.ArgumentParser(description=__doc__)
-    result.add_argument('--version', action='version', version='city-router live bridge 2.1')
+    result.add_argument('--version', action='version', version='city-router live bridge 2.2')
     result.add_argument('--router', default='build-local/city-router.exe')
-    result.add_argument('--osm', default='data/jaipur.osm')
+    result.add_argument('--osm', help='Defaults to data/jaipur-expanded.osm; replay selects its registered snapshot automatically')
     result.add_argument('--out', default='live-results')
     result.add_argument('--max-requests', type=int, choices=range(1, 11), default=5)
     result.add_argument('--second-pass', action='store_true', help='Split the SAME request/sample budget across two sampling passes')

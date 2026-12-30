@@ -47,11 +47,65 @@ class ConnectorTests(unittest.TestCase):
                 self.assertEqual(info['route_total_length_m'],300)
                 text=(route/'route.svg').read_text()
                 self.assertIn(live.COVERAGE_COLORS[category],text)
-                self.assertIn('TOMTOM_CLOSURE',text)
+                self.assertNotIn('TOMTOM_CLOSURE',text)
+                self.assertNotIn('sampled-coverage-layer',text)
+                self.assertEqual(text.count('<circle'), 1)
                 self.assertIn('TEST FIXTURE - NOT LIVE',text)
                 root=live.ET.parse(route/'route.svg').getroot()
-                self.assertEqual(len(root.findall(".//*[@id='route-coverage-layer']/*")),2)
+                self.assertEqual(len(root.findall(".//*[@id='route-coverage-layer']/{"+live.SVG_NS+"}path")),2)
+                marker = root.find(".//*[@id='tomtom-marker-layer']")
+                route_layer = root.find(".//*[@id='route-layer']")
+                self.assertLess(list(root).index(marker), list(root).index(route_layer))
+                self.assertTrue(0 <= float(marker.get('opacity')) <= 1)
                 self.assertEqual(live.read_csv(route/'route_coverage.csv')[1]['source'],'BASELINE_ESTIMATE')
+
+    def test_marker_switch_and_historical_coverage(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base,route,audits=self.coverage_fixture(folder)
+            info=live.coverage_overlay(route,base,audits,replay=True,markers=False)
+            text=(route/'route.svg').read_text()
+            self.assertNotIn('<circle',text)
+            self.assertIn('OFFLINE HISTORICAL SNAPSHOT',text)
+            self.assertIn('fetched in saved run',text)
+            summary={row['source']:row for row in live.read_csv(route/'coverage_summary.csv')}
+            self.assertAlmostEqual(float(summary['FETCHED_NOW']['percent']),100/3)
+            self.assertAlmostEqual(float(summary['BASELINE_ESTIMATE']['percent']),200/3)
+
+    def test_shared_run_budget_blocks_before_transport(self):
+        with tempfile.TemporaryDirectory() as folder:
+            cache=Path(folder);ledger=live.new_ledger(NOW);calls=[]
+            def send(target,key): calls.append(1);return 200,BODY
+            budget=dict(limit=1,used=0)
+            live.observation(TARGET,'test',cache,ledger,cache/'usage.json',send,NOW,budget)
+            # A cache hit spends no additional request.
+            live.observation(TARGET,'test',cache,ledger,cache/'usage.json',send,NOW,budget)
+            changed=dict(TARGET,longitude=75.821)
+            with self.assertRaises(live.StopLive):
+                live.observation(changed,'test',cache,ledger,cache/'usage.json',send,NOW,budget)
+            self.assertEqual((len(calls),budget['used'],ledger['month_count']),(1,1,1))
+
+    def test_directions_map_preserves_traffic_layers(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base,route,audits=self.coverage_fixture(folder)
+            # Model the additive layers produced by the C++ directions renderer.
+            source=(route/'route.svg').read_text().replace('height="1100"','height="1400"')
+            source=source.replace('viewBox="0 0 1200 1100"','viewBox="0 0 1200 1400"')
+            source=source.replace('</svg>', '<rect id="directions-background"/><g id="maneuver-marker-layer"/><g id="directions-layer"/></svg>')
+            (route/'directions.svg').write_text(source)
+            live.write_csv(route/'directions.csv',['step','kind'],[dict(step=1,kind='START'),dict(step=2,kind='ARRIVE')])
+            live.coverage_overlay(route,base,audits)
+            # Test canvas dimensions are normally present on the real C++ SVG.
+            root=live.ET.parse(route/'directions.svg').getroot();root.set('height','1400')
+            live.ET.ElementTree(root).write(route/'directions.svg')
+            info=live.traffic_directions_svg(route)
+            result=live.ET.parse(route/'directions.svg').getroot()
+            self.assertTrue(info['available']);self.assertEqual(info['maneuvers'],2)
+            self.assertEqual(result.get('viewBox'),'0 0 1200 1400')
+            for identity in ['route-coverage-layer','tomtom-marker-layer','maneuver-marker-layer','directions-layer']:
+                self.assertIsNotNone(result.find(".//*[@id='"+identity+"']"))
+            self.assertIn(live.COVERAGE_COLORS['TOMTOM_FRESH'],(route/'directions.svg').read_text())
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertFalse(live.traffic_directions_svg(Path(folder))['available'])
 
     def test_closed_route_or_misplaced_overlay_is_rejected(self):
         with tempfile.TemporaryDirectory() as folder:

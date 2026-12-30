@@ -219,9 +219,7 @@ def write_csv(path, fields, rows):
         writer = csv.DictWriter(stream, fieldnames=fields); writer.writeheader(); writer.writerows(rows)
 
 
-COVERAGE_COLORS = {'TOMTOM_FRESH': '#38bdf8', 'TOMTOM_CACHED': '#c084fc',
-                   'TOMTOM_CAPPED_TO_MODEL': '#fb923c', 'BASELINE_ESTIMATE': '#ffe34d',
-                   'TOMTOM_CLOSURE': '#f87171'}
+COVERAGE_COLORS = {'TOMTOM_FRESH': '#38bdf8', 'TOMTOM_CACHED': '#c084fc', 'TOMTOM_CAPPED_TO_MODEL': '#fb923c', 'BASELINE_ESTIMATE': '#ffe34d', 'TOMTOM_CLOSURE': '#f87171'}
 SVG_NS = 'http://www.w3.org/2000/svg'
 
 
@@ -301,8 +299,7 @@ def coverage_overlay(destination, baseline, audits, fixture=False, replay=False,
                 'cx': str((a[0] + b[0]) / 2), 'cy': str((a[1] + b[1]) / 2),
                 'r': '5', 'fill': COVERAGE_COLORS[category], 'stroke': 'none'})
         path = ET.SubElement(colored, tag('path'), {'d': f'M {a[0]} {a[1]} L {b[0]} {b[1]}',
-                            'stroke': COVERAGE_COLORS[category], 'vector-effect': 'non-scaling-stroke',
-                            'stroke-width': '2' if sample else '1',
+                            'stroke': COVERAGE_COLORS[category], 'stroke-width': '2' if sample else '1', 'vector-effect': 'non-scaling-stroke',
                             'data-source': category, 'data-way': identity[0], 'data-segment': identity[1],
                             'data-direction': identity[2]})
         ET.SubElement(path, tag('title')).text = (f"{category} | way {identity[0]}, segment {identity[1]}, {identity[2]} | "
@@ -446,6 +443,26 @@ def routing_command(args, router, osm):
             '--from-latlon', args.start, '--to-latlon', args.goal, '--seed', '42', '--queries', '10', '--repeats', '5']
 
 
+def traffic_directions_svg(destination):
+    """Preserve final traffic styling in the C++ engine's separate directions map."""
+    file = destination/'directions.svg'
+    if not file.exists():
+        return dict(available=False, reason='Rebuild the C++ engine with turn-by-turn directions support.')
+    original = ET.parse(file).getroot()
+    root = ET.parse(destination/'route.svg').getroot()
+    for name in ['height', 'viewBox']:
+        root.set(name, original.attrib[name])
+    for identity in ['directions-background', 'maneuver-marker-layer', 'directions-layer']:
+        group = original.find(".//*[@id='"+identity+"']")
+        if group is None:
+            raise StopLive('C++ directions SVG is missing its '+identity+' element.')
+        root.append(copy.deepcopy(group))
+    ET.ElementTree(root).write(file, encoding='utf-8', xml_declaration=True)
+    return dict(available=True, svg=str(file), text=str(destination/'directions.txt'),
+                csv=str(destination/'directions.csv'), warnings=str(destination/'directions_warnings.csv'),
+                maneuvers=len(read_csv(destination/'directions.csv')), live_location=False)
+
+
 def finish_outputs(args, directory, baseline, destination, audits, manifest, fixture, replay=False, can_open=True):
     if 'Route found: 1' not in (destination/'summary.txt').read_text(encoding='utf-8'):
         raise StopLive('No traversable traffic-aware route. No viewer opened.')
@@ -456,6 +473,7 @@ def finish_outputs(args, directory, baseline, destination, audits, manifest, fix
     manifest['route_coverage'] = coverage_overlay(destination, baseline, audits, fixture=fixture,
                                                  replay=replay, markers=not args.no_markers)
     manifest['comparison'] = comparison(directory, baseline, destination, manifest['route_coverage'], replay, fixture)
+    manifest['directions'] = traffic_directions_svg(destination)
     with (destination / 'summary.txt').open('a', encoding='utf-8') as stream:
         stream.write('\n' + ('OFFLINE HISTORICAL SNAPSHOT: ' if replay else 'PARTIAL LIVE SNAPSHOT: ') +
                      'Approximate geometry match; unobserved arcs retain baseline estimates. '
@@ -472,6 +490,9 @@ def finish_outputs(args, directory, baseline, destination, audits, manifest, fix
         print(f"Route distance {label}: {row['percent']:.2f}% ({row['length_m']:.1f} m)")
     print('Route SVG:', svg)
     print('Comparison SVG:', directory/'comparison.svg')
+    if manifest['directions']['available']:
+        print('Turn-by-turn:', destination/'directions.txt')
+        print('Directions SVG:', destination/'directions.svg')
     print('Coverage/provenance:', path)
     if not args.no_open and can_open:
         try:
@@ -630,7 +651,7 @@ def run(args, transport=http_flow, key=None, state_directory=None):
 
 def parser():
     result = argparse.ArgumentParser(description=__doc__)
-    result.add_argument('--version', action='version', version='city-router live bridge 2.0')
+    result.add_argument('--version', action='version', version='city-router live bridge 2.1')
     result.add_argument('--router', default='build-local/city-router.exe')
     result.add_argument('--osm', default='data/jaipur.osm')
     result.add_argument('--out', default='live-results')

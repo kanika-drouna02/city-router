@@ -2,6 +2,7 @@
 #include "osm.hpp"
 #include "car.hpp"
 #include "scenario.hpp"
+#include "directions.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -178,6 +179,8 @@ int main(int argc,char** argv) {
             coordinates<<'\n';
         }
         coordinates.close();
+        auto directions=city::make_directions(graph,route,real_map?&imported:nullptr,car_mode?&car:nullptr);
+        city::write_directions(directory,directions);
         auto field=[](const std::string& text) {
             std::string quoted="\"";for (char c:text) {quoted+=c;if (c=='\"') quoted+='\"';}return quoted+'\"';
         };
@@ -223,7 +226,9 @@ int main(int argc,char** argv) {
         double total_d=0,total_a=0;for (double t:dt) total_d+=t;for (double t:at) total_a+=t;
         std::size_t edge_count=0;for (const auto& e:graph.edges) edge_count+=e.size();
         std::ofstream summary(path("summary.txt"));summary.exceptions(std::ios::badbit|std::ios::failbit);
-        summary<<std::setprecision(12)<<"City Router v1.4\nSeed: "<<seed<<" (zero maps to RNG state 1)\n";
+        summary<<std::setprecision(12)<<"City Router v1.5\nSeed: "<<seed<<" (zero maps to RNG state 1)\n";
+        summary<<"Direction instructions: "<<directions.maneuvers.size()<<"\nDirection reports: "<<directions.warnings.size()
+               <<"\nDirections: static route; no live location, lane guidance or automatic rerouting\n";
         summary<<"Objective: "<<objective_name<<"\nCost unit: "<<(objective==city::Objective::Time?"seconds":"meters")<<'\n';
         if (real_map) {
             summary<<"Dataset: "<<osm_file<<"\nSource OSM nodes: "<<imported.source_nodes<<"\nSource OSM ways: "<<imported.source_ways
@@ -287,6 +292,7 @@ int main(int argc,char** argv) {
                  <<"Dijkstra: "<<total_d/queries<<" us; A*: "<<total_a/queries<<" us (mean query medians)\n"
                  <<"Wrote summary.txt, route.csv, route.svg, benchmark.csv, benchmark.svg to "<<directory<<'\n';
         if (car_mode) std::cout<<"Car/scenario audits: rules.csv, barriers.csv, blocked_arcs.csv, route_edges.csv, scenario_edges.csv, closures_snapshot.csv, traffic_snapshot.csv\n";
+        std::cout<<"Directions: directions.txt, directions.csv, directions.svg, directions_warnings.csv (no live location)\n";
         return 0;
     } catch (const std::exception& e) {std::cerr<<"Error: "<<e.what()<<'\n';return 1;}
 }

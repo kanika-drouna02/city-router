@@ -496,7 +496,7 @@ def finish_outputs(args, directory, baseline, destination, audits, manifest, fix
     print('Coverage/provenance:', path)
     if not args.no_open and can_open:
         try:
-            manifest['auto_opened'] = open_route(svg)
+            manifest['auto_opened'] = open_route(destination / 'directions.svg')        
         except OSError:
             pass
         if not manifest['auto_opened']:

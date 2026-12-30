@@ -1,11 +1,11 @@
 {
   "cache_id": "fbe5c199f164599039dac11c370802985c2a183d6bf2120095103cd744fa8b44",
-  "fetched_utc": "2026-12-30T12:57:11.249000+00:00",
+  "fetched_utc": "2026-12-30T13:36:55.829215+00:00",
   "data_mode": "LIVE_NETWORK",
   "flow": {
-    "currentSpeed": 22.0,
-    "freeFlowSpeed": 35.0,
-    "confidence": 0.998858,
+    "currentSpeed": 24.0,
+    "freeFlowSpeed": 36.0,
+    "confidence": 1.0,
     "roadClosure": false,
     "coordinates": [
       [

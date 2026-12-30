@@ -1,8 +1,8 @@
 {
   "version": 1,
   "month": "2026-12",
-  "month_count": 24,
+  "month_count": 30,
   "day": "2026-12-30",
-  "day_count": 3,
+  "day_count": 9,
   "quota_blocked": false
 }

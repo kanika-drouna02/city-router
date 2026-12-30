@@ -1,0 +1,4 @@
+way_id,segment,direction,speed_kph,reason
+570853774,2,forward,24.000,TomTom retrieved 2026-12-30T13:36:55.829215+00:00; approximate geometry match; observation time unavailable
+862509168,23,forward,21.000,TomTom retrieved 2026-12-30T13:36:56.784813+00:00; approximate geometry match; observation time unavailable
+236960267,1,forward,27.000,TomTom retrieved 2026-12-30T13:36:59.246427+00:00; approximate geometry match; observation time unavailable

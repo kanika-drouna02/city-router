@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-from live_traffic import StopLive, compact_background, map_inputs, open_route
+from live_traffic import StopLive, compact_background, map_inputs, open_route, write_interactive_viewer
 
 
 def main():
@@ -33,9 +33,10 @@ def main():
     for name in ['route.svg', 'directions.svg']:
         compact_background(directory/name)
     print('Entirely offline: zero API requests. Background roads batched for the larger map.')
-    print('Directions:', (directory/'directions.svg').resolve())
+    viewer = write_interactive_viewer(directory)
+    print('Interactive directions:', viewer.resolve())
     if not args.no_open:
-        open_route(directory/'directions.svg')
+        open_route(viewer)
 
 
 if __name__ == '__main__':

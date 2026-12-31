@@ -53,6 +53,9 @@ def main():
             assert (first/'comparison.svg').exists() and (first/'comparison.csv').exists()
             assert 'TEST FIXTURE - NOT LIVE' in (first/'comparison.svg').read_text()
             assert (first/'route/coverage_summary.csv').exists()
+            assert Path(manifest['viewer_html']).is_file()
+            assert (first/'route/directions.html').is_file()
+            assert 'TEST FIXTURE - NOT LIVE' in (first/'route/directions.html').read_text()
             assert manifest['directions']['available'] and not manifest['directions']['live_location']
             direction_rows=live.read_csv(first/'route/directions.csv')
             assert direction_rows[-1]['kind']=='ARRIVE'
@@ -80,6 +83,7 @@ def main():
                 finally:
                     os.chdir(saved_cwd);cli.osm=saved_osm
                 assert reproduced['requests_this_run'] == 0 and reproduced['route_reproduced']
+                assert Path(reproduced['viewer_html']).is_file()
                 assert (state/'usage.json').read_bytes() == state_before
                 assert (first/'route/route_edges.csv').read_bytes() == (replay/'route/route_edges.csv').read_bytes()
                 assert (first/'route/directions.csv').read_bytes() == (replay/'route/directions.csv').read_bytes()

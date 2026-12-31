@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Jaipur route explorer</title>
+<style>
+:root{color-scheme:dark;font-family:Segoe UI,Arial,sans-serif;background:#101827;color:#edf2fa}
+*{box-sizing:border-box}body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid #334155;background:#152034}
+h1{font-size:19px;margin:0 0 4px}#mode{font-size:12px;color:#b8c6da}button,a{font:inherit}button{background:#22324c;color:#edf2fa;border:1px solid #4a607f;border-radius:7px;padding:8px 12px;cursor:pointer}button:hover,button:focus-visible{background:#334968;outline:2px solid #9fc5ff;outline-offset:1px}
+.toolbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.toolbar button{min-height:36px}#zoom-label{font-variant-numeric:tabular-nums;min-width:48px;text-align:center;font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;flex:1;min-height:0}#map-panel{position:relative;min-width:0;min-height:0;background:#101827;overflow:hidden}#stage{width:100%;height:100%;overflow:hidden;cursor:grab;touch-action:none;outline-offset:-3px}#stage.dragging{cursor:grabbing}#stage>svg{display:block;width:100%;height:100%;user-select:none}
+#road-layer{opacity:1!important}#road-layer path{stroke:#8495ad;stroke-width:.65px;vector-effect:non-scaling-stroke;opacity:var(--roads-opacity,.9)}
+#map-help{position:absolute;left:12px;bottom:12px;background:#101827e8;color:#bfcee1;font-size:12px;padding:7px 10px;border:1px solid #34445c;border-radius:6px;pointer-events:none}
+aside{overflow:auto;min-height:0;border-left:1px solid #334155;background:#152034;padding:16px}h2{font-size:17px;margin:0 0 12px}#summary{font-size:13px;color:#cad6e6;line-height:1.6;margin-bottom:12px}.legend{display:flex;gap:7px;align-items:center;margin:7px 0;font-size:12px;color:#cad6e6}.swatch{width:24px;height:3px;display:inline-block;flex:none}.controls{padding:12px 0;border-top:1px solid #334155;border-bottom:1px solid #334155;margin:12px 0;font-size:13px}.controls label{display:flex;align-items:center;gap:8px;margin:7px 0}.controls input[type=range]{width:130px;accent-color:#93c5fd}.hint{font-size:12px;color:#acbdd4;line-height:1.5}.step{display:flex;text-align:left;width:100%;gap:10px;padding:10px 8px;margin:7px 0;border-color:#344963;background:#19273d}.step.active{border-color:#f5df76;background:#2c3542}.step .badge{border-radius:50%;background:#dbe5f2;color:#102035;min-width:24px;height:24px;text-align:center;line-height:24px;font-size:12px}.step .instruction{font-size:13px;line-height:1.5}.step small{display:block;color:#aabbd2;font-size:11px;margin-top:5px}.links{display:flex;gap:14px;flex-wrap:wrap;margin:16px 0}a{color:#a9cfff}.credit{font-size:11px;color:#9caec5;line-height:1.6;margin-top:16px}.warning{border-left:3px solid #f5bb65;padding-left:9px}#selection{font-size:12px;color:#f8df85;min-height:18px;margin:8px 0}
+.turn-badge circle{fill:#edf2fa;stroke:#18243b;stroke-width:1}.turn-badge text{fill:#142137;font-family:Segoe UI,Arial,sans-serif;font-size:9px;font-weight:700;text-anchor:middle}.turn-badge path{stroke:#cbd5e1;stroke-width:.6}.turn-badge.selected circle{fill:#ffe48a}.turn-badge{cursor:pointer}
+@media(max-width:850px){main{grid-template-columns:minmax(0,1fr) 280px}aside{padding:12px}}
+@media(max-width:620px){main{grid-template-columns:1fr;grid-template-rows:minmax(260px,58%) minmax(0,42%)}aside{border-left:0;border-top:1px solid #334155}#map-help{font-size:10px}header{padding:10px}}
+</style>
+</head>
+<body>
+<header><div><h1>Jaipur · Route explorer</h1><div id="mode">Local saved map · no location tracking</div></div>
+<div class="toolbar"><button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-label" aria-live="polite"></span><button id="zoom-in" aria-label="Zoom in">+</button><button id="fit-route">Fit route</button><button id="fit-map">Whole map</button></div></header>
+<main><section id="map-panel" aria-label="Interactive road map"><div id="stage" tabindex="0" role="region" aria-label="Map. Drag to pan, use the mouse wheel or plus and minus keys to zoom.">@@SVG@@</div><div id="map-help">Drag to pan · wheel to zoom · double-click to zoom closer</div></section>
+<aside><h2>Route &amp; directions</h2><div id="summary"></div><div id="legend"></div><div id="coverage" class="hint"></div>
+<div class="controls"><label>Road visibility <input id="roads" aria-label="Road visibility" type="range" min="20" max="100" value="90"></label><label><input id="show-turns" type="checkbox" checked> Show maneuver numbers</label></div>
+<div class="hint">Zoom here instead of using browser page zoom. Up to 512× map zoom. Click a direction to inspect its junction.</div><div id="selection" aria-live="polite"></div><div id="steps"></div>
+<div class="links"><a id="static-svg" href="directions.svg" target="_blank" rel="noopener">Static SVG</a><a id="text-directions" href="directions.txt" target="_blank" rel="noopener">Text directions</a><a href="directions_warnings.csv" target="_blank" rel="noopener">Data reports</a></div>
+<p class="hint warning">Saved route and conditions; no live position, continuous traffic refresh, or automatic rerouting.</p>
+<div class="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · ODbL 1.0<br><span id="traffic-credit"></span></div></aside></main>
+<script type="application/json" id="route-data">@@DATA@@</script>
+<script id="viewer-code">
+(()=>{'use strict';
+const ViewMath={
+ fit(box,width,height,padding=1.12){const scale=Math.max(Math.max(box.w,.01)/width,Math.max(box.h,.01)/height)*padding;return{x:box.x+box.w/2-scale*width/2,y:box.y+box.h/2-scale*height/2,w:scale*width,h:scale*height};},
+ world(view,fx,fy){return{x:view.x+fx*view.w,y:view.y+fy*view.h};},
+ zoom(view,factor,fx,fy,minWidth,maxWidth){const w=Math.max(minWidth,Math.min(maxWidth,view.w*factor));const ratio=w/view.w;return{x:view.x+fx*(view.w-w),y:view.y+fy*(view.h-view.h*ratio),w,h:view.h*ratio};},
+ pan(view,dx,dy,width,height){return{...view,x:view.x-dx*view.w/width,y:view.y-dy*view.h/height};},
+ bounds(points){if(!points.length)return null;let x=Infinity,y=Infinity,right=-Infinity,bottom=-Infinity;for(const p of points){x=Math.min(x,p[0]);y=Math.min(y,p[1]);right=Math.max(right,p[0]);bottom=Math.max(bottom,p[1]);}return{x,y,w:Math.max(.1,right-x),h:Math.max(.1,bottom-y)};}
+};
+if(typeof module!=='undefined'&&module.exports)module.exports=ViewMath;
+if(typeof document==='undefined')return;
+const data=JSON.parse(document.getElementById('route-data').textContent);
+const $=id=>document.getElementById(id),stage=$('stage'),svg=stage.querySelector('svg'),ns='http://www.w3.org/2000/svg';
+svg.removeAttribute('width');svg.removeAttribute('height');svg.setAttribute('preserveAspectRatio','none');
+const roads=svg.querySelector('#road-layer'),box=roads?roads.getBBox():{x:48,y:112,width:1104,height:852};
+const mapBox={x:box.x,y:box.y,w:Math.max(1,box.width),h:Math.max(1,box.height)},routeBox=ViewMath.bounds(data.points)||mapBox;
+let view=null,base=null,selected=-1,frame=0,drag=null;
+const pointers=new Map();let pinch=null;
+const screenCircles=[...svg.querySelectorAll('#tomtom-marker-layer circle,#endpoint-layer circle')].map(element=>({element,r:Number(element.getAttribute('r'))||3}));
+const turns=document.createElementNS(ns,'g');turns.id='interactive-maneuvers';svg.appendChild(turns);
+const badges=data.steps.map((step,index)=>{const p=data.points[step.route_index];if(!p)return null;const g=document.createElementNS(ns,'g');g.classList.add('turn-badge');const title=document.createElementNS(ns,'title');title.textContent=step.instruction;g.appendChild(title);const line=document.createElementNS(ns,'path');line.setAttribute('d','M 0 0 L 12 -12');g.appendChild(line);const circle=document.createElementNS(ns,'circle');circle.setAttribute('cx','12');circle.setAttribute('cy','-12');circle.setAttribute('r','8');g.appendChild(circle);const text=document.createElementNS(ns,'text');text.setAttribute('x','12');text.setAttribute('y','-9');text.textContent=step.step;g.appendChild(text);g.addEventListener('pointerdown',e=>e.stopPropagation());g.addEventListener('click',()=>focusStep(index));turns.appendChild(g);return{g,p,index};});
+function size(){return{w:Math.max(1,stage.clientWidth),h:Math.max(1,stage.clientHeight)};}
+function paint(){frame=0;if(!view)return;svg.setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`);const s=size(),unit=view.w/s.w;const zoom=base.w/view.w;$('zoom-label').textContent=`${zoom.toFixed(zoom<10?1:0)}×`;
+for(const circle of screenCircles)circle.element.setAttribute('r',String(circle.r*unit));
+const placed=[];for(const badge of badges){if(!badge)continue;const sx=(badge.p[0]-view.x)/view.w*s.w,sy=(badge.p[1]-view.y)/view.h*s.h;const inFrame=sx>-20&&sy>-20&&sx<s.w+20&&sy<s.h+20;const overlaps=placed.some(p=>Math.hypot(p[0]-sx,p[1]-sy)<26);const visible=$('show-turns').checked&&inFrame&&(!overlaps||badge.index===selected);badge.g.style.display=visible?'':'none';badge.g.classList.toggle('selected',badge.index===selected);badge.g.setAttribute('transform',`translate(${badge.p[0]} ${badge.p[1]}) scale(${unit})`);if(visible)placed.push([sx,sy]);}}
+function render(){if(!frame)frame=requestAnimationFrame(paint);}
+function fit(box){const s=size();base=ViewMath.fit(mapBox,s.w,s.h);view=ViewMath.zoom(ViewMath.fit(box,s.w,s.h),1,.5,.5,base.w/512,base.w*4);render();}
+function zoom(factor,fx=.5,fy=.5){if(!view)return;view=ViewMath.zoom(view,factor,fx,fy,base.w/512,base.w*4);render();}
+function focusStep(index){const step=data.steps[index],point=data.points[step.route_index];if(!point)return;selected=index;const s=size(),w=Math.max(base.w/512,Math.min(view.w,base.w/48));view={x:point[0]-w/2,y:point[1]-w*s.h/s.w/2,w,h:w*s.h/s.w};document.querySelectorAll('.step').forEach((button,i)=>button.classList.toggle('active',i===index));$('selection').textContent=`Step ${step.step} selected`;render();}
+function resetDrag(){drag=null;pinch=null;stage.classList.remove('dragging');}
+stage.addEventListener('wheel',event=>{event.preventDefault();const r=stage.getBoundingClientRect();let delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?r.height:1);delta=Math.max(-180,Math.min(180,delta));zoom(Math.exp(delta*.0025),(event.clientX-r.left)/r.width,(event.clientY-r.top)/r.height);},{passive:false});
+stage.addEventListener('dblclick',event=>{event.preventDefault();const r=stage.getBoundingClientRect();zoom(.5,(event.clientX-r.left)/r.width,(event.clientY-r.top)/r.height);});
+stage.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse'&&event.button!==0)return;stage.focus({preventScroll:true});stage.setPointerCapture(event.pointerId);pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});stage.classList.add('dragging');if(pointers.size===1)drag={x:event.clientX,y:event.clientY,view:{...view}};else if(pointers.size===2){const p=[...pointers.values()],r=stage.getBoundingClientRect();pinch={distance:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),view:{...view},fx:((p[0].x+p[1].x)/2-r.left)/r.width,fy:((p[0].y+p[1].y)/2-r.top)/r.height};drag=null;}});
+stage.addEventListener('pointermove',event=>{if(!pointers.has(event.pointerId))return;pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});const s=size();if(pinch&&pointers.size===2){const p=[...pointers.values()],r=stage.getBoundingClientRect(),distance=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);if(distance>0&&pinch.distance>0){const center=ViewMath.world(pinch.view,pinch.fx,pinch.fy);view=ViewMath.zoom(pinch.view,pinch.distance/distance,pinch.fx,pinch.fy,base.w/512,base.w*4);view.x=center.x-((p[0].x+p[1].x)/2-r.left)/r.width*view.w;view.y=center.y-((p[0].y+p[1].y)/2-r.top)/r.height*view.h;render();}}else if(drag){view=ViewMath.pan(drag.view,event.clientX-drag.x,event.clientY-drag.y,s.w,s.h);render();}});
+function pointerEnd(event){pointers.delete(event.pointerId);resetDrag();if(pointers.size===1){const p=[...pointers.values()][0];drag={x:p.x,y:p.y,view:{...view}};stage.classList.add('dragging');}}
+stage.addEventListener('pointerup',pointerEnd);stage.addEventListener('pointercancel',pointerEnd);
+$('zoom-in').onclick=()=>zoom(.5);$('zoom-out').onclick=()=>zoom(2);$('fit-route').onclick=()=>fit(routeBox);$('fit-map').onclick=()=>fit(mapBox);
+$('roads').oninput=()=>stage.style.setProperty('--roads-opacity',String(Number($('roads').value)/100));$('show-turns').onchange=render;
+stage.addEventListener('keydown',event=>{if(event.ctrlKey||event.metaKey||event.altKey)return;let handled=true;const s=size();if(event.key==='+'||event.key==='=')zoom(.5);else if(event.key==='-')zoom(2);else if(event.key.toLowerCase()==='r')fit(routeBox);else if(event.key.toLowerCase()==='m')fit(mapBox);else if(event.key==='ArrowLeft')view=ViewMath.pan(view,s.w*.15,0,s.w,s.h);else if(event.key==='ArrowRight')view=ViewMath.pan(view,-s.w*.15,0,s.w,s.h);else if(event.key==='ArrowUp')view=ViewMath.pan(view,0,s.h*.15,s.w,s.h);else if(event.key==='ArrowDown')view=ViewMath.pan(view,0,-s.h*.15,s.w,s.h);else handled=false;if(handled){event.preventDefault();render();}});
+$('static-svg').href=data.svg_file;if(!data.has_directions)$('text-directions').style.display='none';
+$('mode').textContent=data.mode+' · no location tracking';$('summary').textContent=data.summary;$('coverage').textContent=data.coverage?'Route distance · '+data.coverage+' (includes model caps)':'';
+for(const item of data.legend){const row=document.createElement('div');row.className='legend';const swatch=document.createElement('span');swatch.className='swatch';swatch.style.backgroundColor=item.color;const label=document.createElement('span');label.textContent=item.label;row.append(swatch,label);$('legend').appendChild(row);}
+if(data.traffic)$('traffic-credit').textContent='Traffic © TomTom · partial approximate saved snapshot';
+for(const [index,step]of data.steps.entries()){const button=document.createElement('button');button.className='step';const badge=document.createElement('span');badge.className='badge';badge.textContent=step.step;const content=document.createElement('span');content.className='instruction';content.textContent=step.instruction;const distance=document.createElement('small');distance.textContent=`${(step.at_m/1000).toFixed(2)} km from start`;content.appendChild(distance);button.append(badge,content);button.onclick=()=>focusStep(index);$('steps').appendChild(button);}
+if(!data.steps.length)$('steps').textContent='No turn instructions in this saved output. The map is still available.';
+new ResizeObserver(()=>{const s=size();base=ViewMath.fit(mapBox,s.w,s.h);if(view){const centerY=view.y+view.h/2;view.h=view.w*s.h/s.w;view.y=centerY-view.h/2;render();}else fit(routeBox);}).observe(stage);
+fit(routeBox);
+})();
+</script>
+</body></html>

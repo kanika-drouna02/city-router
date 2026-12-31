@@ -501,6 +501,106 @@ def traffic_directions_svg(destination):
                 maneuvers=len(read_csv(destination/'directions.csv')), live_location=False)
 
 
+def write_interactive_viewer(directory, manifest=None):
+    """Write a self-contained, offline pan/zoom map using saved route files."""
+    import re
+    directory = Path(directory)
+    source = directory/'route.svg'
+    text = source.read_text(encoding='utf-8')
+    if '<!DOCTYPE' in text.upper() or '<!ENTITY' in text.upper():
+        raise StopLive('Interactive viewer does not accept SVG DTDs/entities.')
+    original = ET.fromstring(text)
+    tag = lambda name: '{' + SVG_NS + '}' + name
+    root = ET.Element(tag('svg'), {'viewBox': '0 0 1200 1100', 'aria-label': 'Saved Jaipur road route'})
+    allowed_tags = {'g', 'path', 'polyline', 'circle', 'title', 'desc'}
+    allowed_attrs = {'id', 'd', 'points', 'cx', 'cy', 'r', 'fill', 'stroke', 'stroke-width', 'opacity',
+                     'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'vector-effect', 'transform',
+                     'pointer-events', 'data-source', 'data-way', 'data-segment', 'data-direction'}
+    def clean(element):
+        local = element.tag.rsplit('}', 1)[-1]
+        if local not in allowed_tags:
+            return None
+        attrs = {key: value for key, value in element.attrib.items() if key in allowed_attrs and
+                 'url(' not in value.lower() and 'javascript:' not in value.lower()}
+        result = ET.Element(tag(local), attrs)
+        if local in ('title', 'desc'):
+            result.text = element.text
+        for child in element:
+            sanitized = clean(child)
+            if sanitized is not None:
+                result.append(sanitized)
+        return result
+    order = ['road-layer', 'tomtom-marker-layer', 'route-layer', 'endpoint-layer']
+    colors = {}
+    for identity in order:
+        layer = original.find(".//*[@id='"+identity+"']")
+        if layer is None:
+            continue
+        if identity == 'road-layer' and len(layer)>1000 and all(child.tag==tag('path') and set(child.attrib)=={'d'} and not len(child) for child in layer):
+            sanitized = ET.Element(tag('g'), {key:value for key,value in layer.attrib.items() if key in allowed_attrs and 'url(' not in value.lower() and 'javascript:' not in value.lower()})
+            ET.SubElement(sanitized, tag('path'), {'id':'road-geometry', 'd':' '.join(child.get('d') for child in layer)})
+        else:
+            sanitized = clean(layer)
+        root.append(sanitized)
+        for path in layer.iter(tag('path')):
+            if path.get('data-source') and path.get('stroke'):
+                colors[path.get('data-source')] = path.get('stroke')
+    route = original.find(".//*[@id='route-path']")
+    points = [list(map(float, pair.split(','))) for pair in route.get('points','').split()] if route is not None else []
+    if any(len(p)!=2 or not all(math.isfinite(v) for v in p) for p in points):
+        raise StopLive('Interactive viewer: invalid route coordinates.')
+    steps = []
+    directions = directory/'directions.csv'
+    if directions.exists():
+        for row in iter_csv(directions):
+            index = int(row['route_index'])
+            if not 0<=index<len(points):
+                raise StopLive('Interactive viewer: direction point does not match route.')
+            at = float(row['at_m'])
+            if not math.isfinite(at) or at<0:
+                raise StopLive('Interactive viewer: invalid direction distance.')
+            steps.append(dict(step=int(row['step']), route_index=index, at_m=at, instruction=row['instruction']))
+    fields = {}
+    if (directory/'summary.txt').exists():
+        fields = dict(line.split(': ',1) for line in (directory/'summary.txt').read_text(encoding='utf-8').splitlines() if ': ' in line)
+    summary = [] if fields.get('Route found','1')!='0' else ['No route found']
+    found = fields.get('Route found','1')!='0'
+    if found and 'Route distance (m, between snapped nodes)' in fields:
+        summary.append(f"{float(fields['Route distance (m, between snapped nodes)'])/1000:.2f} km")
+    if found and 'Route modeled travel time (s)' in fields:
+        summary.append(f"{float(fields['Route modeled travel time (s)'])/60:.2f} modeled min")
+    if 'Nodes' in fields:
+        summary.append(f"{int(fields['Nodes']):,} road nodes")
+    if manifest is None and directory.name not in ('baseline','pass-1') and (directory.parent/'live-manifest.json').exists():
+        manifest = json.loads((directory.parent/'live-manifest.json').read_text(encoding='utf-8'))
+    manifest = manifest or {}
+    mode = ('TEST FIXTURE - NOT LIVE' if 'TEST_FIXTURE' in manifest.get('data_mode','') else
+            'Historical traffic snapshot' if 'REPLAY' in manifest.get('status','') else
+            'Partial traffic snapshot' if manifest.get('provider') and manifest.get('status')=='PARTIAL_LIVE_COVERAGE' else
+            'Incomplete saved run' if manifest.get('provider') else 'Offline estimated speeds')
+    names = {'TOMTOM_FRESH':'TomTom fetched in saved run', 'TOMTOM_CACHED':'TomTom cached in saved run',
+             'TOMTOM_CAPPED_TO_MODEL':'TomTom capped to model', 'BASELINE_ESTIMATE':'Estimated speeds'}
+    legend = [dict(label=names.get(key,key), color=color) for key,color in colors.items()]
+    if not legend:
+        legend = [dict(label='Estimated route',color=route.get('stroke','#ffe34d') if route is not None else '#ffe34d')]
+    coverage_rows = manifest.get('route_coverage',{}).get('distance_by_retrieval',[])
+    if not coverage_rows and (directory/'coverage_summary.csv').exists():
+        coverage_rows = list(iter_csv(directory/'coverage_summary.csv'))
+    labels = {'FETCHED_NOW':'fetched in run', 'CACHED_RECENT':'cached in run', 'BASELINE_ESTIMATE':'estimated'}
+    coverage = ' | '.join(f"{labels.get(row['source'],row['source'])}: {float(row['percent']):.1f}%" for row in coverage_rows)
+    data = dict(points=points,steps=steps,legend=legend,summary=' | '.join(summary),mode=mode,coverage=coverage,
+                traffic=bool(manifest.get('provider')),svg_file='directions.svg' if (directory/'directions.svg').is_file() else 'route.svg',has_directions=directions.is_file())
+    payload = json.dumps(data,ensure_ascii=True,allow_nan=False).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
+    ET.register_namespace('', SVG_NS)
+    markup = ET.tostring(root,encoding='unicode')
+    template = (Path(__file__).resolve().parent/'map_viewer.html').read_text(encoding='utf-8')
+    values = {'@@SVG@@':markup,'@@DATA@@':payload}
+    document = re.sub(r'@@SVG@@|@@DATA@@',lambda match:values[match.group()],template)
+    output = directory/'directions.html'
+    output.write_text(document,encoding='utf-8')
+    return output
+
+
 def finish_outputs(args, directory, baseline, destination, audits, manifest, fixture, replay=False, can_open=True):
     if 'Route found: 1' not in (destination/'summary.txt').read_text(encoding='utf-8'):
         raise StopLive('No traversable traffic-aware route. No viewer opened.')
@@ -515,6 +615,8 @@ def finish_outputs(args, directory, baseline, destination, audits, manifest, fix
                                                  replay=replay, markers=not args.no_markers)
     manifest['comparison'] = comparison(directory, baseline, destination, manifest['route_coverage'], replay, fixture)
     manifest['directions'] = traffic_directions_svg(destination)
+    viewer = write_interactive_viewer(destination, manifest)
+    manifest['viewer_html'] = str(viewer)
     with (destination / 'summary.txt').open('a', encoding='utf-8') as stream:
         stream.write('\n' + ('OFFLINE HISTORICAL SNAPSHOT: ' if replay else 'PARTIAL LIVE SNAPSHOT: ') +
                      'Approximate geometry match; unobserved arcs retain baseline estimates. '
@@ -534,10 +636,11 @@ def finish_outputs(args, directory, baseline, destination, audits, manifest, fix
     if manifest['directions']['available']:
         print('Turn-by-turn:', destination/'directions.txt')
         print('Directions SVG:', destination/'directions.svg')
+    print('Interactive directions:', viewer)
     print('Coverage/provenance:', path)
     if not args.no_open and can_open:
         try:
-            manifest['auto_opened'] = open_route(destination / 'directions.svg')        
+            manifest['auto_opened'] = open_route(viewer)        
         except OSError:
             pass
         if not manifest['auto_opened']:
@@ -714,7 +817,7 @@ def run(args, transport=http_flow, key=None, state_directory=None):
 
 def parser():
     result = argparse.ArgumentParser(description=__doc__)
-    result.add_argument('--version', action='version', version='city-router live bridge 2.2')
+    result.add_argument('--version', action='version', version='city-router live bridge 2.3')
     result.add_argument('--router', default='build-local/city-router.exe')
     result.add_argument('--osm', help='Defaults to data/jaipur-expanded.osm; replay selects its registered snapshot automatically')
     result.add_argument('--out', default='live-results')
